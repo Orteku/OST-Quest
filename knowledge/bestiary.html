@@ -2350,8 +2350,30 @@
     download(`${base}.json`, JSON.stringify(db, null, 2), "application/json;charset=utf-8");
   });
 
+  // ── Salir con cambios sin guardar (cualquier pestaña) ──────────────────────
+  // Cerrar, recargar o seguir un enlace: aviso del navegador (beforeunload).
+  // Botón de atrás: se deja una entrada de historial de guarda mientras haya cambios; al retroceder
+  // se vuelve a poner y se pregunta con el diálogo propio antes de salir de verdad.
+  const dirtyTabNames = () => [...document.querySelectorAll(".tab-btn.tab-dirty")].map(b => b.textContent.trim());
+  let _leaveGuard = false, _leaving = false;
+  function updateLeaveGuard() {
+    if (_leaveGuard || !dirtyTabNames().length) return;
+    history.pushState({ oqGuard: true }, "");
+    _leaveGuard = true;
+  }
+  window.addEventListener("popstate", async () => {
+    if (!_leaveGuard || _leaving) return;
+    _leaveGuard = false;                       // el atrás ha consumido la entrada de guarda
+    const tabs = dirtyTabNames();
+    if (!tabs.length) { history.back(); return; }
+    updateLeaveGuard();
+    const ok = await customConfirm(`Tienes cambios sin guardar en ${tabs.join(", ")}. Si sales se perderán.`, { ok: "Salir sin guardar", cancel: "Quedarme", okDanger: true });
+    if (!ok) return;
+    _leaving = true;
+    history.go(-2);                           // la guarda que se acaba de poner y la página anterior
+  });
   window.addEventListener("beforeunload", (e) => {
-    if (!dirty) return;
+    if (_leaving || !dirtyTabNames().length) return;
     e.preventDefault();
     e.returnValue = "";
   });
@@ -2829,6 +2851,7 @@
 
   function setTabDirty(tab, value) {
     document.querySelector(`.tab-btn[data-tab="${tab}"]`)?.classList.toggle('tab-dirty', value);
+    if (value) updateLeaveGuard();
   }
   function setTabDiff(tab, hasDiff) {
     const btn = document.querySelector(`.tab-btn[data-tab="${tab}"]`);
