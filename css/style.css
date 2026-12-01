@@ -1109,6 +1109,7 @@ body.theme--light .site-footer a:hover { color: #4a6c10; }
 body.theme--light .site-footer .footer-social__btn { color: #fff; }
 .footer-social__btn:hover { filter: brightness(1.12); }
 .footer-social__btn--x    { background: linear-gradient(180deg, #222 0%, #000 100%); --k-e: #000; }
+.footer-social__btn--ig   { background: linear-gradient(135deg, #f58529 0%, #dd2a7b 50%, #8134af 100%); --k-e: #5a1f78; }
 .footer-social__btn--kofi { background: linear-gradient(180deg, #25b24a 0%, #1a8536 100%); --k-e: #11592a; }
 
 @keyframes kofi-wobble {
