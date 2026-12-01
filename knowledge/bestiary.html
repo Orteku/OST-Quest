@@ -581,6 +581,11 @@
     .sheets-status { font-size: 12px; color: var(--muted); }
     .sheets-status.ok    { color: #6bc832; }
     .sheets-status.error { color: var(--danger); }
+    .sheets-status.warn  { color: #ffd166; }
+    .empty-hint { color: var(--muted); padding: 16px 0; }
+    .needs-games-mark { color: #ffd166; margin-left: 1px; }
+    .needs-games-note { font-size: 11px; color: var(--muted); }
+    body.has-db .needs-games-mark, body.has-db .needs-games-note { display: none; }
     @media (max-width: 900px) {
       .meta-fields {
         grid-template-columns: 1fr 1fr 68px 52px;
@@ -848,13 +853,14 @@
       <div class="tools-group load-group">
         <span id="transStatus" class="sheets-status"></span>
         <span class="gm-gate"><button id="transLoad" class="primary gm-only">Cargar desde Supabase</button></span>
-        <button id="transUpload">Subir archivo</button>
+        <button id="transUpload">Subir archivo<span class="needs-games-mark">*</span></button>
         <input id="transFileInput" type="file" accept=".json" hidden />
         <select id="transLang" style="width:auto" title="Idioma">
           <option value="es">Español</option>
         </select>
       </div>
     </div>
+    <div class="needs-games-note">*Algunas funciones no funcionarán mientras no se carguen los juegos.</div>
   </div>
 
   <div class="tab-tools" data-for="especiales">
@@ -867,10 +873,11 @@
       <div class="tools-group load-group">
         <span id="specialsStatus" class="sheets-status"></span>
         <span class="gm-gate"><button id="specialsLoad" class="primary gm-only">Cargar desde Supabase</button></span>
-        <button id="specialsUpload">Subir archivo</button>
+        <button id="specialsUpload">Subir archivo<span class="needs-games-mark">*</span></button>
         <input id="specialsFileInput" type="file" accept=".js,.txt" hidden />
       </div>
     </div>
+    <div class="needs-games-note">*Algunas funciones no funcionarán mientras no se carguen los juegos.</div>
   </div>
 
   <div class="tab-tools" data-for="logros">
@@ -883,10 +890,11 @@
       <div class="tools-group load-group">
         <span id="achStatus" class="sheets-status"></span>
         <span class="gm-gate"><button id="achLoad" class="primary gm-only">Cargar desde Supabase</button></span>
-        <button id="achUpload">Subir archivo</button>
+        <button id="achUpload">Subir archivo<span class="needs-games-mark">*</span></button>
         <input id="achFileInput" type="file" accept=".js,.txt" hidden />
       </div>
     </div>
+    <div class="needs-games-note">*Algunas funciones no funcionarán mientras no se carguen los juegos.</div>
   </div>
 </header>
 
@@ -928,7 +936,7 @@
     <span id="pageRange"></span>
   </div>
   </div>
-  <div id="list" class="list"></div>
+  <div id="list" class="list"><p class="empty-hint">Pulsa «Cargar desde Supabase» o «Subir archivo» para empezar.</p></div>
   <div id="paginationBar2" class="pagination-bar" style="display:none">
     <button id="firstPage2" class="pg-icon" title="Primera página" disabled>«</button>
     <button id="prevPage2"  class="pg-icon" title="Anterior"       disabled>‹</button>
@@ -980,7 +988,7 @@
       <span id="transCount" style="color:var(--muted);font-size:12px;white-space:nowrap"></span>
     </div>
     <div id="transList" class="trans-list">
-      <p style="color:var(--muted);padding:16px 0">Pulsa «Cargar desde Supabase» para empezar.</p>
+      <p class="empty-hint">Pulsa «Cargar desde Supabase» o «Subir archivo» para empezar.</p>
     </div>
   </div><!-- /tab-traducciones -->
 
@@ -994,7 +1002,7 @@
       </div>
     </div>
     <div id="specialsList">
-      <p style="color:var(--muted);padding:16px 0">Pulsa «Cargar desde Supabase» para empezar.</p>
+      <p class="empty-hint">Pulsa «Cargar desde Supabase» o «Subir archivo» para empezar.</p>
     </div>
   </div><!-- /tab-especiales -->
 
@@ -1005,7 +1013,7 @@
       <span id="achCount" class="search-stats"></span>
     </div>
     <div id="achGrid">
-      <p style="color:var(--muted);padding:16px 0">Pulsa «Cargar desde Supabase» para empezar.</p>
+      <p class="empty-hint">Pulsa «Cargar desde Supabase» o «Subir archivo» para empezar.</p>
     </div>
   </div><!-- /tab-logros -->
 
@@ -1548,6 +1556,7 @@
     const pages = Math.max(1, Math.ceil(total / PAGE_SIZE));
     _page = Math.min(_page, pages - 1);
     const slice = all.slice(_page * PAGE_SIZE, (_page + 1) * PAGE_SIZE);
+    if (!db.length) { list.innerHTML = '<p class="empty-hint">Pulsa «Cargar desde Supabase» o «Subir archivo» para empezar.</p>'; updatePaginationBar(0, 1); return; }
     list.innerHTML = slice.map(index => `<article class="row" data-index="${index}">${buildRowContent(db[index])}</article>`).join('');
     list.querySelectorAll('.row').forEach(row => validateRow(row, db[Number(row.dataset.index)], Number(row.dataset.index)));
     updatePaginationBar(total, pages);
@@ -2640,18 +2649,34 @@
     } catch { return 0; }
   }
 
-  let _gmExpiryTimer = null;
+  let _gmExpiryTimer = null, _gmWarnTimer = null, _gmExpired = false;
+  const GM_WARN_BEFORE = 10 * 60 * 1000;   // aviso 10 minutos antes de que caduque
+  const anythingLoaded = () => ["has-db", "has-trans", "has-specials", "has-ach"].some(c => document.body.classList.contains(c));
+  function gmStatusMsg(text, cls) { $("gmStatus").textContent = text; $("gmStatus").className = "sheets-status " + cls; }
+  // La sesión se acaba pero lo cargado y lo editado sigue en la página: basta con volver a entrar
+  function showSessionExpired() {
+    _gmExpired = true;
+    gmStatusMsg(anythingLoaded()
+      ? "La sesión de GM ha caducado. Tus cambios siguen aquí: vuelve a entrar para guardarlos."
+      : "La sesión de GM ha caducado: vuelve a entrar.", "error");
+  }
   function updateGmSession() {
     const token = localStorage.getItem(GM_TOKEN_KEY);
     if (token && gmTokenExpiry(token) <= Date.now()) {
       localStorage.removeItem(GM_TOKEN_KEY);
       localStorage.removeItem(GM_USER_KEY);
+      showSessionExpired();
     }
     const user = localStorage.getItem(GM_USER_KEY);
     const on   = !!localStorage.getItem(GM_TOKEN_KEY);
     clearTimeout(_gmExpiryTimer);
     // setTimeout no admite más de ~24,8 días; la sesión dura 12 h
     if (on) _gmExpiryTimer = setTimeout(updateGmSession, Math.min(gmTokenExpiry(token) - Date.now() + 1000, 2 ** 31 - 1));
+    clearTimeout(_gmWarnTimer);
+    const warnIn = on ? gmTokenExpiry(token) - Date.now() - GM_WARN_BEFORE : -1;
+    if (warnIn > 0) _gmWarnTimer = setTimeout(() => gmStatusMsg(
+      "Tu sesión de GM caduca en 10 minutos. Guarda los cambios pendientes; después podrás volver a entrar sin perder nada.", "warn"),
+      Math.min(warnIn, 2 ** 31 - 1));
     document.querySelectorAll(".gm-only").forEach(btn => {
       btn.disabled = !on;
       btn.closest(".gm-gate").title = on ? "" : "Inicia sesión con tu cuenta GM primero";
@@ -2684,6 +2709,7 @@
     const data = await res.json().catch(() => ({}));
     if (res.status === 401 || res.status === 403) {
       clearGmSession();
+      if (data.error !== "not_gm") showSessionExpired();
       $("gmLogin").focus();
       throw new Error(data.error === "not_gm" ? "Esta cuenta ya no es GM" : "La sesión de GM ha caducado: vuelve a entrar");
     }
@@ -2720,7 +2746,11 @@
       localStorage.setItem(GM_USER_KEY, data.username || login);
       $("gmPassword").value = "";
       updateGmSession();
-      status.textContent = "✓ Sesión de GM iniciada"; status.className = "sheets-status ok";
+      status.textContent = _gmExpired && anythingLoaded() ? "✓ Sesión renovada: tus cambios siguen aquí" : "✓ Sesión de GM iniciada";
+      status.className = "sheets-status ok";
+      _gmExpired = false;
+      // Al entrar sin nada cargado se carga todo; si ya había datos (sesión caducada a mitad) no se tocan
+      if (!anythingLoaded()) $("dbLoad").click();
     } catch (err) {
       status.textContent = "Error: " + err.message; status.className = "sheets-status error";
     }
@@ -3090,7 +3120,9 @@ if (typeof module !== 'undefined') module.exports = { SPECIAL_EVENTS, getSpecial
 
   function renderTranslations() {
     if (db.length === 0) {
-      $("transList").innerHTML = '<p style="color:var(--muted);padding:16px 0">Carga los juegos desde la pestaña "Juegos" primero.</p>';
+      $("transList").innerHTML = _translationsLoaded
+        ? '<p class="empty-hint">Las traducciones se muestran junto a cada juego: carga los juegos para verlas.</p>'
+        : '<p class="empty-hint">Pulsa «Cargar desde Supabase» o «Subir archivo» para empezar.</p>';
       $("transCount").textContent = '';
       return;
     }
@@ -3353,7 +3385,7 @@ if (typeof module !== 'undefined') module.exports = { SPECIAL_EVENTS, getSpecial
     if (_specials.length === 0) {
       container.innerHTML = _specialsLoaded
         ? '<p style="color:var(--muted);padding:16px 0">No hay eventos. Pulsa «+ Añadir evento» para crear uno.</p>'
-        : '<p style="color:var(--muted);padding:16px 0">Pulsa «Cargar desde Supabase» para empezar.</p>';
+        : '<p class="empty-hint">Pulsa «Cargar desde Supabase» o «Subir archivo» para empezar.</p>';
       return;
     }
     closeColorPop();
@@ -3485,6 +3517,7 @@ if (typeof module !== 'undefined') module.exports = { SPECIAL_EVENTS, getSpecial
   const _poolOpen = new Set();   // índices de eventos con la lista del pool desplegada
   function poolCountHtml(ev, i, pool = eventPool(ev)) {
     if (pool === null) return 'Sin filtros: evento solo visual (no cambia las quests)';
+    if (!db.length) return 'Carga los juegos para ver cuántos entran en el pool';
     const n = pool.length;
     return `<button type="button" class="pool-toggle${_poolOpen.has(i) ? ' open' : ''}" data-action="togglePool" data-index="${i}"${n ? '' : ' disabled'} title="Ver los juegos del pool"><span class="pool-arrow">▸</span></button>` +
       `<strong>${n}</strong> juegos en el pool${n < 12 ? ' · <span class="field-warn">pocos (mínimo ~12)</span>' : ''}`;
@@ -3895,6 +3928,7 @@ if (typeof module !== 'undefined') module.exports = { SPECIAL_EVENTS, getSpecial
   let _achFile = null;           // { byId: Map id → logro del archivo, devTerms, trackMaxYear }
   let _achManifest = null;       // Set de imágenes de img/achievements/ (null = no se sabe)
   let _achLoaded = false, _achDirty = false;
+  let _achUnsavedUpload = false;   // archivo subido sin haber cargado Supabase (no hay con qué comparar)
   let _achSel = null;            // id del logro abierto en el panel
   let _achGamesOpen = false;
   const ACH_IMG = '/img/achievements/';
@@ -3951,7 +3985,7 @@ if (typeof module !== 'undefined') module.exports = { SPECIAL_EVENTS, getSpecial
   }
   function updateAchDirty() {
     const d = getAchDiff();
-    _achDirty = !!d?.rows.length;
+    _achDirty = d ? !!d.rows.length : _achUnsavedUpload;
     document.body.classList.toggle('has-ach', _achLoaded);
     $("achDirtyPill").style.display = _achDirty ? '' : 'none';
     setTabDirty('logros', _achDirty);
@@ -4141,6 +4175,7 @@ if (typeof module !== 'undefined') module.exports = { SPECIAL_EVENTS, getSpecial
       _achManifest = manifest;
       _ach = mergeAchievements(_achFile, rows || []);
       _achBaseline = new Map((rows || []).map(r => [r.id, achCanon(achFromRow(r))]));
+      _achUnsavedUpload = false;
       _achLoaded = true;
       _achSel = null;
       updateAchDirty();
@@ -4159,13 +4194,20 @@ if (typeof module !== 'undefined') module.exports = { SPECIAL_EVENTS, getSpecial
 
   $("achSave").addEventListener('click', async () => {
     const status = $("achStatus");
+    if (!_achLoaded) return;
+    if (!_achBaseline) {
+      try {
+        const rows = await gmApi('/gm/achievements');
+        _achBaseline = new Map((rows || []).map(r => [r.id, achCanon(achFromRow(r))]));
+      } catch (err) { status.textContent = 'Error: ' + err.message; status.className = 'sheets-status error'; return; }
+    }
     const d = getAchDiff();
-    if (!d) return;
     if (!d.rows.length) { status.textContent = 'No hay cambios que guardar'; status.className = 'sheets-status'; return; }
     status.textContent = 'Guardando...'; status.className = 'sheets-status';
     try {
       await gmApi('/gm/achievements', { rows: d.rows.map(a => ({ id: a.id, sort: a.sort, hidden: !!a.hidden, ...Object.fromEntries(ACH_FIELDS.map(k => [k, a[k] || ''])) })) });
       d.rows.forEach(a => _achBaseline.set(a.id, achCanon(a)));
+      _achUnsavedUpload = false;
       updateAchDirty();
       renderAchievements();
       status.textContent = `✓ Guardado: ${pendingText(d.added, d.modified, 0)}`;
@@ -4194,10 +4236,11 @@ if (typeof module !== 'undefined') module.exports = { SPECIAL_EVENTS, getSpecial
       _ach = [...parsed.list.map((x, k) => ({ ...achFromFile(x, k), section: parsed.sections.get(x.id) || 'Otros', inFile: true })), ...keep];
       _achLoaded = true;
       _achSel = null;
+      _achUnsavedUpload = true;
       updateAchDirty();
       renderAchievements();
       renderAchPanel();
-      status.textContent = `✓ ${parsed.list.length} logros leídos de ${file.name}` + (_achBaseline ? ' (sin guardar)' : ' · carga desde Supabase para poder guardar');
+      status.textContent = `✓ ${parsed.list.length} logros leídos de ${file.name} (sin guardar)`;
       status.className = 'sheets-status ok';
     } catch (err) {
       status.textContent = 'Error al leer el archivo: ' + err.message;

@@ -2,7 +2,7 @@
 // date: 'YYYY-MM-DD' (fecha exacta) o 'MM-DD' (se repite cada año)
 // dateTo: 'YYYY-MM-DD' o 'MM-DD' opcional — extiende el evento a un rango de fechas
 // Pool: 'gameIds' (lista de IDs), 'tag' (tags de juego o de pista, separados por comas) y 'search' (texto en nombre, desarrolladora
-// y compositor, separado por comas; 'año:1990-1999', 'año:<2000'... restringen por año). Se pueden combinar: entra todo lo que case con cualquiera. Mínimo ~12 juegos.
+// y compositor, separado por comas). Se pueden combinar: entra todo lo que case con cualquiera. Mínimo ~12 juegos.
 // Si un filtro solo casa con algunas pistas de un juego (tag de pista, compositor), solo suenan esas.
 // Imágenes opcionales en img/specials/ con la fecha sin guiones: banner_1031.png (header) y logo_1031.png (favicon)
 
@@ -48,6 +48,7 @@ const SPECIAL_EVENTS = [
     label:   "The Game Awards 2026",
     name:    "The Game Awards",
     color:   "#C9C9C9",
+    gameIds:   [454, 770, 322, 803, 474, 814, 760, 855, 245, 723, 133, 635, 561, 816, 856],
   },
   {
     date:    "2027-02-06",
