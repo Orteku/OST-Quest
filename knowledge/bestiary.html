@@ -980,7 +980,7 @@
       <span id="transCount" style="color:var(--muted);font-size:12px;white-space:nowrap"></span>
     </div>
     <div id="transList" class="trans-list">
-      <p style="color:var(--muted);padding:16px 0">Carga las traducciones desde Supabase para empezar.</p>
+      <p style="color:var(--muted);padding:16px 0">Pulsa «Cargar desde Supabase» para empezar.</p>
     </div>
   </div><!-- /tab-traducciones -->
 
@@ -994,7 +994,7 @@
       </div>
     </div>
     <div id="specialsList">
-      <p style="color:var(--muted);padding:16px 0">Carga los eventos desde Supabase o añade uno nuevo.</p>
+      <p style="color:var(--muted);padding:16px 0">Pulsa «Cargar desde Supabase» para empezar.</p>
     </div>
   </div><!-- /tab-especiales -->
 
@@ -1005,7 +1005,7 @@
       <span id="achCount" class="search-stats"></span>
     </div>
     <div id="achGrid">
-      <p style="color:var(--muted);padding:16px 0">Carga los logros desde Supabase para empezar.</p>
+      <p style="color:var(--muted);padding:16px 0">Pulsa «Cargar desde Supabase» para empezar.</p>
     </div>
   </div><!-- /tab-logros -->
 
@@ -2350,6 +2350,29 @@
     download(`${base}.json`, JSON.stringify(db, null, 2), "application/json;charset=utf-8");
   });
 
+  // ── Botones de carga ───────────────────────────────────────────────────────
+  // Sin nada cargado, "Cargar desde Supabase" de cualquier pestaña carga todo (los juegos y, tras ellos,
+  // las demás tablas: especiales y logros los necesitan). Con la pestaña ya cargada, el botón pasa a
+  // "Recargar …" y solo vuelve a leer su tabla.
+  const LOAD_BUTTONS = [
+    ["dbLoad", "has-db", "Juegos"], ["transLoad", "has-trans", "Traducciones"],
+    ["specialsLoad", "has-specials", "Especiales"], ["achLoad", "has-ach", "Logros"],
+  ];
+  function updateLoadLabels() {
+    for (const [id, cls, name] of LOAD_BUTTONS) {
+      const text = document.body.classList.contains(cls) ? `Recargar ${name}` : "Cargar desde Supabase";
+      if ($(id).textContent !== text) $(id).textContent = text;
+    }
+  }
+  new MutationObserver(updateLoadLabels).observe(document.body, { attributes: true, attributeFilter: ["class"] });
+  for (const [id] of LOAD_BUTTONS.slice(1)) {
+    $(id).addEventListener("click", e => {
+      if (document.body.classList.contains("has-db")) return;
+      e.stopImmediatePropagation();
+      $("dbLoad").click();
+    }, true);
+  }
+
   // ── Salir con cambios sin guardar (cualquier pestaña) ──────────────────────
   // Cerrar, recargar o seguir un enlace: aviso del navegador (beforeunload).
   // Botón de atrás: se deja una entrada de historial de guarda mientras haya cambios; al retroceder
@@ -2732,9 +2755,10 @@
       status.textContent = `✓ ${db.length} entradas cargadas`;
       status.className = "sheets-status ok";
       // Las otras pestañas se recargan solas salvo que tengan cambios sin guardar
-      if (!_transDirty) $("transLoad").click();
-      if (!_specialsDirty) $("specialsLoad").click();
-      if (!_achDirty) $("achLoad").click();
+      // La primera carga trae todas las pestañas; después cada una se recarga con su propio botón
+      if (!_translationsLoaded && !_transDirty) $("transLoad").click();
+      if (!_specialsLoaded && !_specialsDirty) $("specialsLoad").click();
+      if (!_achLoaded && !_achDirty) $("achLoad").click();
       checkDbDiff();
     } catch (err) {
       status.textContent = "Error: " + err.message;
@@ -3327,7 +3351,9 @@ if (typeof module !== 'undefined') module.exports = { SPECIAL_EVENTS, getSpecial
   function renderSpecials() {
     const container = $("specialsList");
     if (_specials.length === 0) {
-      container.innerHTML = '<p style="color:var(--muted);padding:16px 0">No hay eventos. Pulsa "+ Añadir evento" o carga desde Supabase.</p>';
+      container.innerHTML = _specialsLoaded
+        ? '<p style="color:var(--muted);padding:16px 0">No hay eventos. Pulsa «+ Añadir evento» para crear uno.</p>'
+        : '<p style="color:var(--muted);padding:16px 0">Pulsa «Cargar desde Supabase» para empezar.</p>';
       return;
     }
     closeColorPop();
