@@ -265,6 +265,10 @@ export function createDb(env) {
     async getEditorGames() {
       return check(await supabase.from(EDITOR_GAMES_TABLE).select('*').order('id')) || [];
     },
+    // Pistas de unos juegos concretos (para preparar los fragmentos de audio del día, routes/clips.js)
+    async getGameTracks(ids) {
+      return check(await supabase.from(EDITOR_GAMES_TABLE).select('id, tracks').in('id', ids)) || [];
+    },
     async deleteEditorGames(ids) {
       return check(await supabase.from(EDITOR_GAMES_TABLE).delete().in('id', ids));
     },

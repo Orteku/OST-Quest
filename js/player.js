@@ -120,13 +120,12 @@ function prewarmDirectAudio(url, _attempt = 0) {
   el.src = url;
   _audioPreloadCache.set(url, el);
 
-  if (_attempt < 3) {
-    el.addEventListener('error', () => {
-      if (el.error?.code === MediaError.MEDIA_ERR_SRC_NOT_SUPPORTED) return;
-      _audioPreloadCache.delete(url);
-      setTimeout(() => prewarmDirectAudio(url, _attempt + 1), [3000, 8000, 15000][_attempt]);
-    }, { once: true });
-  }
+  el.addEventListener('error', () => {
+    // Fuera de la caché siempre: un elemento con error ya no lanza 'error' al reproducirlo y se quedaría colgado
+    if (_audioPreloadCache.get(url) === el) _audioPreloadCache.delete(url);
+    if (el === _audioEl || _attempt >= 3 || el.error?.code === MediaError.MEDIA_ERR_SRC_NOT_SUPPORTED) return;
+    setTimeout(() => prewarmDirectAudio(url, _attempt + 1), [3000, 8000, 15000][_attempt]);
+  }, { once: true });
 }
 
 function _playDirectAudio(url, startSeconds, onEnd, onWaiting, onPlaying, onError) {
@@ -196,7 +195,12 @@ function _stopDirectAudio() {
 
 function playTrack(asset, onEnd, onWaiting, onPlaying, onError) {
   if (asset.audioUrl) {
-    _playDirectAudio(asset.audioUrl, asset.startSeconds || 0, onEnd, onWaiting, onPlaying, onError);
+    // Si falla el fragmento del worker, se reintenta sin avisar con la canción original
+    const onErr = () => {
+      if (useClipFallback(asset)) playTrack(asset, onEnd, onWaiting, onPlaying, onError);
+      else if (onError) onError();
+    };
+    _playDirectAudio(asset.audioUrl, asset.startSeconds || 0, onEnd, onWaiting, onPlaying, onErr);
   }
 }
 

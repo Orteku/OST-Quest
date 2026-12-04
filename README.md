@@ -72,6 +72,7 @@ auth/src/
 │   ├── db.js             # Acceso a Supabase (service key)
 │   ├── jwt.js            # JWT HMAC; sesión de 30 días renovada al entrar
 │   ├── mailer.js         # Correos (Resend)
+│   ├── mp3clip.js        # Corta un tramo de un MP3 sin recodificar (fragmentos del día)
 │   └── password.js       # PBKDF2
 └── routes/
     ├── email.js          # Registro, login, cambio y recuperación de contraseña
@@ -79,7 +80,8 @@ auth/src/
     ├── google.js, discord.js, twitch.js, steam.js
     ├── user.js           # Perfil, nombre, vincular/desvincular, borrar cuenta, logros, tarjeta pública
     └── gm.js             # Editor de la base de juegos (solo cuentas con rol GM)
-    └── scores.js         # Puntuaciones, historial, estadísticas, migración
+    ├── scores.js         # Puntuaciones, historial, estadísticas, migración
+    └── clips.js          # Fragmentos de audio de la quest del día (cron + KV)
 ```
 Secretos (`npx wrangler secret put …`): `JWT_SECRET`, `SUPABASE_URL`, `SUPABASE_SERVICE_KEY`, credenciales de
 Google, Discord y Twitch, y `RESEND_API_KEY`. Ver `auth/.dev.vars.example`.
@@ -101,6 +103,15 @@ Fechas fijas (`YYYY-MM-DD`) o anuales (`MM-DD`), con rango opcional (`dateTo`). 
 HTML5 `<audio>`. Las URLs apuntan sobre todo a Archive.org y KHInsider (vgmtreasurechest). Las tres pistas de la
 quest se precargan; si falla la precarga, se reintenta hasta 3 veces (3 s / 8 s / 15 s). Cada pista suena 30 s
 desde `startSeconds`, con fundido en los últimos 3 s.
+
+**Fragmentos del día** (`auth/src/routes/clips.js`): como Archive.org falla a ratos, un cron del worker (cada 5 min)
+prepara de antemano las pistas de hoy y mañana (de cualquier fuente): las descarga, corta de `startSeconds − 5` a
+`startSeconds + 35` (las que no son MP3 van enteras) y guarda el tramo en KV (`CLIPS`) hasta 6 h después de acabar su quest. El juego pide la lista
+(`/clips/{fecha}`) y usa `/clip/{fecha}/{hash}.mp3` (solo con Referer de la web y solo el día de la quest). Si un
+fragmento no está o falla, se usa la canción original sin avisar. El Quest Log siempre usa las originales. Si una
+pista sigue sin prepararse tras varios intentos (3 si es de hoy, 8 si es de mañana), avisa por correo a
+`ALERT_EMAIL` (`wrangler.jsonc`). El hash es FNV-1a de `url|startSeconds` (`clipKey()` en el worker y en
+`js/assets.js`): si la pista cambia en la base, deja de casar y se usa la original.
 
 ### Selección de señuelos (`js/algorithm.js`)
 - **Filtro duro**: `|pop_señuelo - pop_respuesta| ≤ 1`

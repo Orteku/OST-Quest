@@ -54,6 +54,8 @@ async function initGame(dateStr, archiveMode) {
       getGameAssets(cv, cv.id === g.answer.id ? (g.trackIndex || 0) : 0)
     ));
   }));
+  // Quest del día: los fragmentos preparados por el worker (el Quest Log usa las canciones originales)
+  if (!archiveMode) await applyDailyClips(dateStr, currentGroups);
 
   showLoadingScreen(false);
   renderAll();
@@ -382,6 +384,15 @@ function _initModalAudioPlayer(startSeconds = 0) {
   audio.addEventListener('pause',   () => { _modalWaiting = false; _clearSlowToast(); hideToast(); updateBtn(); });
   audio.addEventListener('ended',   () => { _modalWaiting = false; updateBtn(); _stopModalPreview(); });
   audio.addEventListener('error',   () => {
+    // Falló el fragmento del worker: se cambia a la canción original sin avisar
+    if (_modalAsset && audio.src === _modalAsset.audioUrl && useClipFallback(_modalAsset)) {
+      const wanted = _modalWaiting || !audio.paused;
+      startSeconds = _modalAsset.startSeconds || 0;
+      audio.src = _modalAsset.audioUrl;
+      seekToStart();
+      if (wanted) audio.play().catch(() => {});
+      return;
+    }
     _hadError     = true;
     _modalWaiting = false;
     _clearSlowToast();
@@ -543,7 +554,10 @@ function _attachSyncedPlayer(fillId, timeId, btnId, audioEl, startSecs) {
   audioEl.addEventListener('pause', onAudioPause);
 }
 
+let _modalAsset = null;   // asset del reproductor del modal (para volver a la canción original si falla el fragmento)
+
 function _buildMediaWidget(asset) {
+  _modalAsset = asset;
   const titleHtml = asset.title ? `<p class="modal__track-title">${asset.title}</p>` : '';
   if (!asset.audioUrl) return titleHtml;
   return `${titleHtml}

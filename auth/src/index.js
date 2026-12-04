@@ -7,6 +7,7 @@ import { handleTwitchStart, handleTwitchCallback } from './routes/twitch.js';
 import { handleSteamStart, handleSteamCallback } from './routes/steam.js';
 import { handleGetMe, handleSetUsername, handleUnlink, handleDeleteAccount, handleGetAchievements, handleUnlockAchievement, handleSetAvatar, handleBackfillAchievements, handleGetPublicPlayer, handleLinkTicket } from './routes/user.js';
 import { handleGmLogin, handleGmGetGames, handleGmSaveGames, handleGmGetTranslations, handleGmSaveTranslations, handleGmGetSpecials, handleGmSaveSpecials, handleGmLinkStatus, handleGmGetAchievements, handleGmSaveAchievements } from './routes/gm.js';
+import { prepareClips, handleGetClipIndex, handleGetClip } from './routes/clips.js';
 import { handleSubmitScore, handleMigrateScores, handleGetStats, handleGetResults, handleFillResults, handleGetHistory } from './routes/scores.js';
 
 export default {
@@ -74,6 +75,12 @@ export default {
       if (path === '/gm/achievements'   && method === 'GET')  return handleGmGetAchievements(request, env, db);
       if (path === '/gm/achievements'   && method === 'POST') return handleGmSaveAchievements(request, env, db);
 
+      // ── Fragmentos de audio de la quest del día (routes/clips.js) ───────
+      const clipIdx = method === 'GET' && path.match(/^\/clips\/(\d{4}-\d{2}-\d{2})$/);
+      if (clipIdx) return handleGetClipIndex(request, env, clipIdx[1]);
+      const clip = method === 'GET' && path.match(/^\/clip\/(\d{4}-\d{2}-\d{2})\/([0-9a-f]{8})\.mp3$/);
+      if (clip) return handleGetClip(request, env, clip[1], clip[2]);
+
       // ── Datos públicos (tarjeta de jugador del ranking) ─────────────────
       const playerMatch = method === 'GET' && path.match(/^\/public\/player\/([a-zA-Z0-9_]{1,40})$/);
       if (playerMatch) return handleGetPublicPlayer(request, db, playerMatch[1]);
@@ -83,5 +90,10 @@ export default {
       console.error('Worker error:', e);
       return json({ error: 'server_error', message: e.message }, 500, request);
     }
+  },
+
+  // Cron (wrangler.jsonc): prepara los fragmentos de audio de hoy y mañana
+  async scheduled(controller, env, ctx) {
+    ctx.waitUntil(prepareClips(env, createDb(env)).catch(e => console.error('prepareClips:', e)));
   },
 };

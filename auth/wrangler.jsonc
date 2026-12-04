@@ -21,7 +21,18 @@
 		{ "name": "LOGIN_ACCOUNT_LIMITER", "namespace_id": "1002", "simple": { "limit": 5,  "period": 60 } }
 	],
 	"vars": {
-		"TURNSTILE_HOSTNAMES": "oestiquest.com,www.oestiquest.com"
+		"TURNSTILE_HOSTNAMES": "oestiquest.com,www.oestiquest.com",
+		// Destinatario de los avisos de canciones que no se han podido preparar (src/routes/clips.js)
+		"ALERT_EMAIL": "oestiquest@gmail.com"
+	},
+	// Fragmentos de audio de la quest del día (src/routes/clips.js). Sin id: wrangler crea el
+	// namespace en el primer deploy y lo enlaza solo.
+	"kv_namespaces": [
+		{ "binding": "CLIPS" }
+	],
+	// Cada 5 minutos prepara uno de los fragmentos de hoy y mañana que falten
+	"triggers": {
+		"crons": ["*/5 * * * *"]
 	}
 	/**
 	 * Smart Placement
