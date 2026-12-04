@@ -17,8 +17,22 @@
 	// Límite de intentos de login y similares (src/lib/ratelimit.js): por IP y por cuenta.
 	// Los cuenta cada ubicación de Cloudflare por separado, así que es aproximado.
 	"ratelimits": [
-		{ "name": "LOGIN_IP_LIMITER",      "namespace_id": "1001", "simple": { "limit": 20, "period": 60 } },
-		{ "name": "LOGIN_ACCOUNT_LIMITER", "namespace_id": "1002", "simple": { "limit": 5,  "period": 60 } }
+		{
+			"name": "LOGIN_IP_LIMITER",
+			"namespace_id": "1001",
+			"simple": {
+				"limit": 20,
+				"period": 60
+			}
+		},
+		{
+			"name": "LOGIN_ACCOUNT_LIMITER",
+			"namespace_id": "1002",
+			"simple": {
+				"limit": 5,
+				"period": 60
+			}
+		}
 	],
 	"vars": {
 		"TURNSTILE_HOSTNAMES": "oestiquest.com,www.oestiquest.com",
@@ -28,11 +42,16 @@
 	// Fragmentos de audio de la quest del día (src/routes/clips.js). Sin id: wrangler crea el
 	// namespace en el primer deploy y lo enlaza solo.
 	"kv_namespaces": [
-		{ "binding": "CLIPS" }
+		{
+			"binding": "CLIPS",
+			"id": "31d3b896fcee4d3fa7947053d5c30254"
+		}
 	],
 	// Cada 5 minutos prepara uno de los fragmentos de hoy y mañana que falten
 	"triggers": {
-		"crons": ["*/5 * * * *"]
+		"crons": [
+			"*/5 * * * *"
+		]
 	}
 	/**
 	 * Smart Placement

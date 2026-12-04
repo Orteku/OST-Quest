@@ -107,7 +107,7 @@ desde `startSeconds`, con fundido en los últimos 3 s.
 **Fragmentos del día** (`auth/src/routes/clips.js`): como Archive.org falla a ratos, un cron del worker (cada 5 min)
 prepara de antemano las pistas de hoy y mañana (de cualquier fuente): las descarga, corta de `startSeconds − 5` a
 `startSeconds + 35` (las que no son MP3 van enteras) y guarda el tramo en KV (`CLIPS`) hasta 6 h después de acabar su quest. El juego pide la lista
-(`/clips/{fecha}`) y usa `/clip/{fecha}/{hash}.mp3` (solo con Referer de la web y solo el día de la quest). Si un
+(`/clips/{fecha}`) y usa `/clip/{fecha}/{hash}/boss1.mp3` (`boss1-3` las de las columnas, `npc…` las demás) (solo con Referer de la web y solo el día de la quest). Si un
 fragmento no está o falla, se usa la canción original sin avisar. El Quest Log siempre usa las originales. Si una
 pista sigue sin prepararse tras varios intentos (3 si es de hoy, 8 si es de mañana), avisa por correo a
 `ALERT_EMAIL` (`wrangler.jsonc`). El hash es FNV-1a de `url|startSeconds` (`clipKey()` en el worker y en

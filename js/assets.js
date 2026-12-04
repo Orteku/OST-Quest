@@ -36,18 +36,23 @@ async function applyDailyClips(dateStr, groups) {
     if (!res.ok) return;
     clips = (await res.json()).clips || {};
   } catch { return; }
-  for (const g of groups) {
-    for (const asset of g.assets || []) {
-      if (!asset?.audioUrl) continue;
+  // Nombre de archivo que se ve en la pestaña de red: boss1-3 para la canción de cada columna y npc1… para
+  // las demás portadas (el worker solo mira el hash; el nombre es decorativo)
+  let npc = 0;
+  groups.forEach((g, gi) => {
+    (g.assets || []).forEach((asset, ci) => {
+      if (!asset?.audioUrl) return;
       const hash   = clipKey(asset.audioUrl, asset.startSeconds);
       const offset = clips[hash];
-      if (offset === undefined) continue;
+      if (offset === undefined) return;
+      const name = g.covers[ci] === g.answer ? `boss${gi + 1}` : `npc${++npc}`;
+      const ext  = (asset.audioUrl.match(/\.([a-z0-9]{2,4})(\?|$)/i)?.[1] || 'mp3').toLowerCase();
       asset.fallbackUrl   = asset.audioUrl;
       asset.fallbackStart = asset.startSeconds;
-      asset.audioUrl      = `${AUTH_URL}/clip/${dateStr}/${hash}.mp3`;
+      asset.audioUrl      = `${AUTH_URL}/clip/${dateStr}/${hash}/${name}.${ext}`;
       asset.startSeconds  = offset;
-    }
-  }
+    });
+  });
 }
 
 // Tras un error con el fragmento: el asset pasa a usar la canción original. true si había a qué volver

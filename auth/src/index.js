@@ -78,8 +78,8 @@ export default {
       // ── Fragmentos de audio de la quest del día (routes/clips.js) ───────
       const clipIdx = method === 'GET' && path.match(/^\/clips\/(\d{4}-\d{2}-\d{2})$/);
       if (clipIdx) return handleGetClipIndex(request, env, clipIdx[1]);
-      const clip = method === 'GET' && path.match(/^\/clip\/(\d{4}-\d{2}-\d{2})\/([0-9a-f]{8})\.mp3$/);
-      if (clip) return handleGetClip(request, env, clip[1], clip[2]);
+      const clip = method === 'GET' && path.match(/^\/clip\/(\d{4}-\d{2}-\d{2})\/([0-9a-f]{8})(?:\.mp3|\/([a-z0-9]{1,16}\.[a-z0-9]{2,4}))$/);
+      if (clip) return handleGetClip(request, env, clip[1], clip[2], clip[3]);
 
       // ── Datos públicos (tarjeta de jugador del ranking) ─────────────────
       const playerMatch = method === 'GET' && path.match(/^\/public\/player\/([a-zA-Z0-9_]{1,40})$/);

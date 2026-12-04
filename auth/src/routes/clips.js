@@ -189,8 +189,9 @@ export async function handleGetClipIndex(request, env, date) {
   return res;
 }
 
-// GET /clip/:date/:hash.mp3 → el fragmento (solo desde la web)
-export async function handleGetClip(request, env, date, hash) {
+// GET /clip/:date/:hash/:nombre → el fragmento (solo desde la web). El nombre (boss1.mp3, npc2.m4a…) solo
+// es lo que se ve en la pestaña de red; también vale la forma antigua /clip/:date/:hash.mp3
+export async function handleGetClip(request, env, date, hash, filename = null) {
   const referer = request.headers.get('Referer') || '';
   if (!ALLOWED_REFERERS.some(r => referer.startsWith(r))) return new Response('Forbidden', { status: 403 });
   if (!servableDate(date)) return new Response('Not found', { status: 404 });
@@ -202,7 +203,7 @@ export async function handleGetClip(request, env, date, hash) {
     'Content-Type':  metadata?.type || 'audio/mpeg',
     'Accept-Ranges': 'bytes',
     'Cache-Control': 'private, max-age=3600',
-    'Content-Disposition': 'inline',
+    'Content-Disposition': filename ? `inline; filename="${filename}"` : 'inline',
     'X-Content-Type-Options': 'nosniff',
   };
   // El <audio> pide trozos con Range
