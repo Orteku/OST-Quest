@@ -1595,6 +1595,11 @@
 
     const trackIdx = input.dataset.track !== undefined ? Number(input.dataset.track) : null;
     let value = input.value;
+    // Textos sin espacios al principio ni al final (al cargar ya se recortan: si no, el archivo no cuadraría)
+    if (["title", "artist", "game", "developer", "franchise"].includes(field) && value !== value.trim()) {
+      value = value.trim();
+      input.value = value;
+    }
 
     if (trackIdx !== null) {
       const track = db[index].tracks[trackIdx];
@@ -1657,7 +1662,6 @@
         if (field === "pop") value = Math.max(1, Math.min(6, value));
         const oldGyKey  = (field === "game" || field === "year") ? _gyKey(db[index].game, db[index].year) : null;
         const oldGyRows = oldGyKey ? new Set(_gyIdx.get(oldGyKey) || []) : null;
-        if (field === "franchise") { value = String(value).trim(); input.value = value; }
         db[index][field] = value;
         if (field === "franchise") updateFranchiseOptions();
         if (field === "game") {
