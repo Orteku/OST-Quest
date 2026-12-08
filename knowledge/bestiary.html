@@ -34,6 +34,12 @@
       --ring-edge: #060607;
     }
     * { box-sizing: border-box; }
+    /* Hueco de la barra de scroll siempre reservado: al cargar datos y aparecer la barra no se desplaza nada */
+    html { scrollbar-gutter: stable; scrollbar-color: #3a3c46 var(--bg); scrollbar-width: thin; }
+    ::-webkit-scrollbar { width: 10px; height: 10px; }
+    ::-webkit-scrollbar-track { background: var(--bg); }
+    ::-webkit-scrollbar-thumb { background: #3a3c46; border-radius: 999px; border: 2px solid var(--bg); }
+    ::-webkit-scrollbar-thumb:hover { background: #4b4e5a; }
     body {
       margin: 0;
       background: var(--bg);
@@ -584,6 +590,8 @@
     .sheets-status.ok    { color: #6bc832; }
     .sheets-status.error { color: var(--danger); }
     .sheets-status.warn  { color: #ffd166; }
+    .sheets-status { transition: opacity .6s; }
+    .sheets-status.fade-out { opacity: 0; }
     .empty-hint { color: var(--muted); padding: 16px 0; }
     .needs-games-mark { color: #ffd166; margin-left: 1px; }
     .needs-games-note { font-size: 11px; color: var(--muted); }
@@ -616,7 +624,7 @@
     /* Pestañas de carpeta: la línea es una ranura tallada (canto oscuro + brillo). Las inactivas quedan
        detrás (más bajas, sin tapar la ranura); la activa sobresale y la tapa para unirse a lo de debajo */
     .tab-bar {
-      display: flex; align-items: flex-end; gap: 4px; margin-top: 4px; padding: 1px 0 0 8px;
+      display: flex; align-items: flex-end; gap: 4px; margin: 4px -16px 0; padding: 1px 16px 0 24px;
       box-shadow: inset 0 -1px 0 rgba(255,255,255,0.05), inset 0 -2px 0 var(--k-e);
     }
     .tab-btn {
@@ -2364,6 +2372,25 @@
     const base = originalFilename.replace(/\.(js|txt|json)$/i, "") || "database";
     download(`${base}.json`, JSON.stringify(db, null, 2), "application/json;charset=utf-8");
   });
+
+  // ── Mensajes de estado: los de éxito se desvanecen solos; errores y avisos se quedan ──
+  const STATUS_FADE_AFTER = 5000;
+  const _statusTimers = new WeakMap();
+  function watchStatus(el) {
+    const check = () => {
+      clearTimeout(_statusTimers.get(el));
+      if (el.classList.contains("fade-out")) el.classList.remove("fade-out");
+      if (!el.classList.contains("ok") || !el.textContent.trim()) return;
+      const text = el.textContent;
+      _statusTimers.set(el, setTimeout(() => {
+        if (el.textContent !== text) return;
+        el.classList.add("fade-out");
+        setTimeout(() => { if (el.textContent === text && el.classList.contains("fade-out")) { el.textContent = ""; el.classList.remove("fade-out"); } }, 700);
+      }, STATUS_FADE_AFTER));
+    };
+    new MutationObserver(check).observe(el, { childList: true, characterData: true, subtree: true });
+  }
+  document.querySelectorAll(".sheets-status").forEach(watchStatus);
 
   // ── Botones de carga ───────────────────────────────────────────────────────
   // Sin nada cargado, "Cargar desde Supabase" de cualquier pestaña carga todo (los juegos y, tras ellos,
