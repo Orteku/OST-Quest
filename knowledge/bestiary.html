@@ -198,6 +198,7 @@
     .lc-text { color: var(--muted); }
     .lc-filters { display: flex; gap: 6px; flex-wrap: wrap; margin-left: auto; }
     .lc-filters:empty { display: none; }
+    .lc-filters button.lc-fail { color: #ff9a9a; }
     .lc-filters button.active { transform: translateY(2px); box-shadow: inset 0 1px 0 var(--k-hl), 0 0 0 var(--k-e); background: #2c3a3e; color: var(--accent); }
     .link-note { display: flex; flex-direction: column; gap: 2px; font-size: 12px; margin: 2px 0 4px; }
     .link-note:empty { display: none; }
@@ -1537,7 +1538,7 @@
   let _filteredIndices = null; // null = sin filtro (todos)
   let _searchIndex = [];       // searchTexts pre-calculado por índice de db
   const _linkResults = new Map(); // Comprobar enlaces: url → { broken, reason?, warn? }
-  let _linkFilter = null;         // null | 'issues' | 'broken' | 'warn'
+  let _linkFilter = null;         // null | 'issues' | 'broken' | 'warn' | 'fail:<tipo>' (FAIL_CATS)
 
   function updatePaginationBar(totalVisible, totalPages) {
     const display  = db.length === 0 ? 'none' : '';
@@ -2059,35 +2060,66 @@
       (r.warn ? `<span class="link-warn">⚠ ${escapeHtml(r.warn)}</span>` : '') + `</div>`;
   }
 
-  function linkIssues(item) {
-    let broken = false, warn = false;
-    for (const t of item.tracks || []) {
-      const r = t.mp3Url && _linkResults.get(t.mp3Url);
-      if (r?.broken) broken = true;
-      if (r?.warn) warn = true;
-    }
-    return { broken, warn };
+  // Tipos de fallo para los filtros (a partir del código que da failureInfo)
+  const FAIL_CATS = [
+    ['dead',    'Enlace roto', 'El archivo no está: 404, 403, 410…, dominio caído o URL mal formada'],
+    ['server',  'Servidor',    'Error 5xx del servidor: puede ser pasajero (en archive.org, 503 también si el item no existe)'],
+    ['timeout', 'Timeout',     'No respondió a tiempo: puede ser lentitud puntual, volver a probar'],
+    ['format',  'Formato',     'El servidor lo da (200) pero el navegador no puede reproducirlo'],
+    ['other',   'Sin código',  'Fallo sin código HTTP (entra con la cuenta GM para verlo)'],
+  ];
+  function failCat(r) {
+    const code = failureInfo(r).code;
+    if (code === 'Timeout') return 'timeout';
+    if (code === 'Formato') return 'format';
+    if (code === 'Error') return 'other';
+    if (/^5\d\d$/.test(code)) return 'server';
+    return 'dead';                                      // 4xx, Sin conexión, URL
+  }
+  // ¿La pista entra en el filtro? issues = cualquier problema, broken = rota, warn = aviso, fail:<cat> = rota de ese tipo
+  function trackMatchesFilter(r, f) {
+    if (!r) return false;
+    if (f === 'warn') return !!r.warn;
+    if (f === 'broken') return !!r.broken;
+    if (f.startsWith('fail:')) return !!r.broken && failCat(r) === f.slice(5);
+    return !!(r.broken || r.warn);
   }
   function matchesLinkFilter(item) {
-    const { broken, warn } = linkIssues(item);
-    return _linkFilter === 'broken' ? broken : _linkFilter === 'warn' ? warn : broken || warn;
+    return (item.tracks || []).some(t => t.mp3Url && trackMatchesFilter(_linkResults.get(t.mp3Url), _linkFilter));
   }
 
   function lcCounts() {
     let broken = 0, warn = 0;
+    const cats = {}, codes = {};
     for (const item of db) for (const t of item.tracks || []) {
       const r = t.mp3Url && _linkResults.get(t.mp3Url);
-      if (r?.broken) broken++;
+      if (r?.broken) {
+        broken++;
+        const c = failCat(r), code = failureInfo(r).code;
+        cats[c] = (cats[c] || 0) + 1;
+        (codes[c] ||= {})[code] = (codes[c][code] || 0) + 1;
+      }
       if (r?.warn) warn++;
     }
-    return { broken, warn };
+    return { broken, warn, cats, codes };
   }
 
   function lcRenderFilters() {
-    const { broken, warn } = lcCounts();
-    const opts = [['issues', `Todas (${broken + warn})`], ['broken', `Rotas (${broken})`], ['warn', `Avisos (${warn})`], [null, 'Sin filtro']];
-    $("lcFilters").innerHTML = opts.map(([v, label]) =>
-      `<button class="small${_linkFilter === v ? ' active' : ''}" data-lc-filter="${v ?? ''}">${label}</button>`).join('');
+    const { broken, warn, cats, codes } = lcCounts();
+    const btn = (v, label, title = '', cls = '') =>
+      `<button class="small${cls}${_linkFilter === v ? ' active' : ''}" data-lc-filter="${v ?? ''}"${title ? ` title="${escapeHtml(title)}"` : ''}>${label}</button>`;
+    const catBtns = FAIL_CATS.filter(([c]) => cats[c]).map(([c, label, help]) => {
+      // En el tooltip, los códigos que hay dentro del tipo: "404 × 3, 403 × 1"
+      const inner = Object.entries(codes[c]).sort((a, b) => b[1] - a[1]).map(([k, n]) => `${k} × ${n}`).join(', ');
+      return btn('fail:' + c, `${label} (${cats[c]})`, help + (c === 'dead' || c === 'server' ? `\n${inner}` : ''), ' lc-fail');
+    });
+    $("lcFilters").innerHTML = [
+      btn('issues', `Todas (${broken + warn})`),
+      ...(broken ? [btn('broken', `Rotas (${broken})`)] : []),
+      ...(catBtns.length > 1 ? catBtns : []),          // con un solo tipo, "Rotas" ya es ese filtro
+      ...(warn ? [btn('warn', `Avisos (${warn})`)] : []),
+      btn(null, 'Sin filtro'),
+    ].join('');
   }
 
   function setLinkFilter(v) {
@@ -2131,6 +2163,20 @@
       }
     };
     await Promise.all(Array.from({ length: Math.min(LC_PARALLEL, urls.length) }, worker));
+
+    // Segundo intento de uno en uno: con varias cargas a la vez archive.org a veces corta alguna y el
+    // navegador lo da como "no se puede reproducir" aunque el archivo esté bien
+    const retry = urls.filter(u => _linkResults.get(u)?.broken);
+    for (let i = 0; i < retry.length && !run.cancelled; i++) {
+      $("lcText").textContent = `Repitiendo los fallidos de uno en uno… ${i + 1} / ${retry.length}`;
+      const res = await probeAudio(retry[i], run);
+      if (!res) break;
+      if (!res.broken) {
+        const prev = _linkResults.get(retry[i]);
+        _linkResults.set(retry[i], prev.warn ? { ...res, warn: prev.warn } : res);
+        broken--;
+      }
+    }
 
     const brokenUrls = urls.filter(u => _linkResults.get(u)?.broken);
     if (brokenUrls.length && !run.cancelled) {
