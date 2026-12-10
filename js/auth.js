@@ -1542,9 +1542,11 @@ async function _unlinkProvider(provider) {
 
 // ─── Logros ───────────────────────────────────────────────────────────────────
 
+// La clave lleva versión: al cambiarla, la comprobación se repite una vez en las pestañas ya abiertas
+// (v3: especiales de varios días, que antes solo contaban el primero)
 async function _backfillAchievements() {
-  if (!_token || sessionStorage.getItem('ach_backfilled_v2')) return;
-  sessionStorage.setItem('ach_backfilled_v2', '1');
+  if (!_token || sessionStorage.getItem('ach_backfilled_v3')) return;
+  sessionStorage.setItem('ach_backfilled_v3', '1');
 
   const data = await _apiFetch('/auth/achievements/backfill', 'POST');
   const granted = data?.granted || [];
