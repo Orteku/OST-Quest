@@ -1559,7 +1559,8 @@ async function _backfillAchievements() {
       const achId = 'special_' + sp.date;
       if (haveIds.has(achId)) continue;
       if (typeof getAchievement === 'function' && !await achievementHasImage(getAchievement(achId))) continue;
-      const played = Object.keys(playedDays).some(d => d === sp.date || d.endsWith('-' + sp.date));
+      // Cualquier día del especial, también los de un rango (date → dateTo)
+      const played = Object.keys(playedDays).some(d => getSpecialForDate(d) === sp);
       if (!played) continue;
       const res = await _apiFetch('/auth/achievements/unlock', 'POST', { achievementId: achId });
       if (res?.ok && res?.isNew) granted.push(achId);

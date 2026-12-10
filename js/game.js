@@ -901,10 +901,9 @@ function _recordFinishedQuest() {
   if (isArchiveMode && typeof authSaveArchivePlay === 'function') authSaveArchivePlay(currentDateStr);
   // Logro del especial: también desde el Quest Log (es lo único que cuenta de esas partidas)
   if (typeof authUnlockAchievement === 'function' && typeof SPECIAL_EVENTS !== 'undefined') {
-    const sp = SPECIAL_EVENTS.find(e => hasGameData(e) &&
-      (currentDateStr === e.date || currentDateStr.endsWith('-' + e.date))
-    );
-    if (sp) authUnlockAchievement('special_' + sp.date);
+    // Con getSpecialForDate cuenta cualquier día del especial, también los de un rango (date → dateTo)
+    const sp = getSpecialForDate(currentDateStr);
+    if (sp && hasGameData(sp)) authUnlockAchievement('special_' + sp.date);
   }
 }
 
