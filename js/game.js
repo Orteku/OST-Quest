@@ -7,6 +7,7 @@ let currentDateStr = '';
 let isArchiveMode  = false;
 let playingCol     = -1;
 let loadingCol     = -1;
+let pausedCol      = -1;   // columna en pausa: al darle al play sigue por donde iba
 let gameFinished   = false;
 let _loadingToastTimer = null;
 
@@ -212,11 +213,20 @@ function stopAudio() {
   stopTrack();
   playingCol = -1;
   loadingCol = -1;
+  pausedCol  = -1;
 }
 
 function togglePlay(gi) {
   if (playingCol === gi) {
-    stopAudio();
+    // Mientras carga no hay nada que pausar: se cancela
+    if (loadingCol !== gi && pauseTrack()) { playingCol = -1; pausedCol = gi; }
+    else stopAudio();
+    rerenderColumn(gi);
+    return;
+  }
+  if (pausedCol === gi && resumeTrack()) {
+    playingCol = gi;
+    pausedCol  = -1;
     rerenderColumn(gi);
     return;
   }

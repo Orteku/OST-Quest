@@ -28,13 +28,18 @@ let _previewFadeInterval = null;
 let _previewActive       = false;
 let _loopTimer           = null;
 let _audioStartSeconds   = 0;
+let _previewFadeAt       = 0;      // cuándo empieza el fundido final (performance.now)
+let _previewOnEnd        = null;
+let _pausedMs            = null;   // con la canción en pausa, lo que quedaba hasta el fundido
 
 function _applyFadeRatio(ratio) {
   if (_audioEl) _audioEl.volume = (gameVolume * ratio) / 100;
 }
 
-function _startPreview(onEnd) {
+function _startPreview(onEnd, ms = PREVIEW_MS - FADE_MS) {
   _cleanupPreview();
+  _previewOnEnd     = onEnd;
+  _previewFadeAt    = performance.now() + ms;
   _previewActive    = true;
   _previewStopTimer = setTimeout(() => {
     _previewActive = false;
@@ -52,7 +57,7 @@ function _startPreview(onEnd) {
         if (onEnd) onEnd();
       }
     }, FADE_MS / FADE_STEPS);
-  }, PREVIEW_MS - FADE_MS);
+  }, ms);
 }
 
 function _cleanupPreview() {
@@ -63,6 +68,7 @@ function _cleanupPreview() {
   _previewFadeInterval = null;
   _previewActive       = false;
   _loopTimer           = null;
+  _pausedMs            = null;
   _applyFadeRatio(1);
 }
 
@@ -205,6 +211,25 @@ function playTrack(asset, onEnd, onWaiting, onPlaying, onError) {
 }
 
 function getDirectAudioEl() { return _audioEl; }
+
+// Pausa y sigue por donde iba, con el tiempo de escucha que quedara. Devuelven false si no hay nada que
+// pausar o reanudar (p. ej. ya acabó o está en el fundido final): entonces toca stopTrack() / playTrack()
+function pauseTrack() {
+  if (!_audioEl || !_previewActive) return false;
+  const left = Math.max(0, _previewFadeAt - performance.now());
+  _cleanupPreview();
+  _pausedMs = left;
+  _audioEl.pause();
+  return true;
+}
+
+function resumeTrack() {
+  if (!_audioEl || _pausedMs === null) return false;
+  if (_audioEl.ended) _audioEl.currentTime = _audioStartSeconds;
+  _startPreview(_previewOnEnd, _pausedMs);
+  _audioEl.play().catch(() => {});
+  return true;
+}
 
 function stopTrack() {
   _cleanupPreview();

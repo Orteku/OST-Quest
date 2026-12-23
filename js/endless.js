@@ -26,10 +26,10 @@ const EL = {
 
 // decay: lo que baja la barra por segundo en ese rango
 const EL_RANKS = [
-  { id: 'D',   mult: 1,    decay: 2 },
-  { id: 'C',   mult: 1.1,  decay: 3 },
-  { id: 'B',   mult: 1.25, decay: 4 },
-  { id: 'A',   mult: 1.4,  decay: 5 },
+  { id: 'D',   mult: 1,    decay: 1 },
+  { id: 'C',   mult: 1.1,  decay: 1.5 },
+  { id: 'B',   mult: 1.25, decay: 2.5 },
+  { id: 'A',   mult: 1.4,  decay: 4 },
   { id: 'S',   mult: 1.6,  decay: 6 },
   { id: 'SS',  mult: 1.8,  decay: 8 },
   { id: 'SSS', mult: 2,    decay: 10 },
@@ -221,8 +221,8 @@ function playCurrent() {
 
 function togglePlayback() {
   if (!run?.cur) return;
-  if (run.playing) { stopTrack(); setPlaying(false); }
-  else playCurrent();
+  if (run.playing) { if (!pauseTrack()) stopTrack(); setPlaying(false); }
+  else if (!resumeTrack()) playCurrent();
 }
 
 function setPlaying(on) {
