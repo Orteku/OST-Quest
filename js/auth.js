@@ -299,11 +299,23 @@ function _renderAuthBtn() {
 
 const _ICON_BOOK = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 4h6a4 4 0 0 1 4 4v13a3 3 0 0 0-3-3H2z"/><path d="M22 4h-6a4 4 0 0 0-4 4v13a3 3 0 0 1 3-3h7z"/></svg>`;
 
-// Botón del bestiario (editor de la base de juegos) junto al nombre, solo en cuentas con rol GM.
+const _ICON_INFINITY = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 12c-2-2.7-4-4-6-4a4 4 0 0 0 0 8c2 0 4-1.3 6-4zm0 0c2 2.7 4 4 6 4a4 4 0 0 0 0-8c-2 0-4 1.3-6 4z"/></svg>`;
+
+// Botones junto al nombre, solo en cuentas con rol GM: bestiario (editor de la base de juegos) y modo infinito.
 // Es solo un enlace: el permiso lo comprueba el worker en cada petición del editor.
 // El bestiario se entra con contraseña: sin ella, el libro sale en rojo y avisa (al pasar el ratón o al pulsarlo)
-function _gmBookHTML() {
+function _gmToolsHTML() {
   if (_profile?.is_gm !== true) return '';
+  return `<span class="gm-tools">${_gmBookHTML()}${_gmEndlessHTML()}</span>`;
+}
+
+// Modo infinito, en pruebas: de momento solo lo ven los GM (el worker lo comprueba al pedir las canciones)
+function _gmEndlessHTML() {
+  const label = _esc(t('endless_title'));
+  return `<a class="gm-book" href="endless" title="${label}" aria-label="${label}">${_ICON_INFINITY}</a>`;
+}
+
+function _gmBookHTML() {
   if (!_profile.providers?.email) {
     const msg = _esc(t('gm_bestiary_needs_password'));
     return `<button type="button" class="gm-book gm-book--locked" title="${msg}" aria-label="${msg}" aria-disabled="true"
@@ -315,7 +327,7 @@ function _gmBookHTML() {
 
 // Tras ponerse contraseña, el libro del bestiario pasa de rojo a normal sin recargar
 function _refreshGmBook() {
-  document.querySelectorAll('.gm-book').forEach(el => { el.outerHTML = _gmBookHTML(); });
+  document.querySelectorAll('.gm-tools').forEach(el => { el.outerHTML = _gmToolsHTML(); });
 }
 
 function _loadLocalStats() {
@@ -362,7 +374,7 @@ function _openDrop() {
       <div class="auth-drop__avatar">${_profile.selected_avatar ? `<img class="auth-drop__avatar-img" src="img/achievements/${_esc(_profile.selected_avatar)}" alt="">` : initial}</div>
       <div class="auth-drop__body auth-drop__body--me">
         <div class="auth-drop__body-top">
-          <div class="auth-drop__name-row"><div class="auth-drop__name">${_esc(_profile.username)}</div>${_gmBookHTML()}</div>
+          <div class="auth-drop__name-row"><div class="auth-drop__name">${_esc(_profile.username)}</div>${_gmToolsHTML()}</div>
           <div class="auth-drop__controls">
             <a class="auth-drop__config-link" href="profile">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" width="12" height="12"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
@@ -861,7 +873,7 @@ function _openPlayerCard(btn, row) {
 
 // ─── customConfirm ────────────────────────────────────────────────────────────
 
-function customConfirm(message) {
+function customConfirm(message, okLabel = t('auth_delete_account')) {
   return new Promise(resolve => {
     const overlay = document.createElement('div');
     overlay.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,.72);z-index:9999;display:flex;align-items:center;justify-content:center;padding:20px';
@@ -870,7 +882,7 @@ function customConfirm(message) {
         <p style="font-family:Barlow,sans-serif;font-size:14px;color:#ddd9cf;line-height:1.5;margin-bottom:20px">${message}</p>
         <div style="display:flex;gap:8px;justify-content:center">
           <button id="cc-cancel" style="flex:1;padding:10px;border-radius:8px;border:1px solid #2a2a34;background:#20202a;color:#ddd9cf;font-family:'Barlow Condensed',sans-serif;font-size:15px;font-weight:700;letter-spacing:1px;text-transform:uppercase;cursor:pointer">${t('btn_close')}</button>
-          <button id="cc-ok" style="flex:1;padding:10px;border-radius:8px;border:none;background:#7a1010;color:#ffc0c0;font-family:'Barlow Condensed',sans-serif;font-size:15px;font-weight:700;letter-spacing:1px;text-transform:uppercase;cursor:pointer">${t('auth_delete_account')}</button>
+          <button id="cc-ok" style="flex:1;padding:10px;border-radius:8px;border:none;background:#7a1010;color:#ffc0c0;font-family:'Barlow Condensed',sans-serif;font-size:15px;font-weight:700;letter-spacing:1px;text-transform:uppercase;cursor:pointer">${okLabel}</button>
         </div>
       </div>`;
     document.body.appendChild(overlay);
@@ -1207,7 +1219,7 @@ function _renderProfileCardHTML(unlocked = []) {
         ? `<img class="pcard__avatar-img" src="img/achievements/${_esc(p.selected_avatar)}" alt="">`
         : initial}</div>
       <div class="pcard__body">
-        <div class="pcard__username">${_esc(p.username || '')}${_gmBookHTML()}</div>
+        <div class="pcard__username">${_esc(p.username || '')}${_gmToolsHTML()}</div>
         ${recentHtml}
       </div>
       <div class="pcard__side">

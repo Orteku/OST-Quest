@@ -476,10 +476,13 @@ body.theme--light .col__eq i { background: #4a6c10; }
   inset: auto 4px 4px;
   border-radius: 0 0 5px 5px;
   padding: 24px 6px 6px;
-  background: linear-gradient(transparent, rgba(0,0,0,0.92));
+  /* El degradado termina donde empieza el texto (los 24 px del padding): con dos líneas, la primera
+     también queda sobre fondo oscuro. La sombra ayuda sobre portadas claras */
+  background: linear-gradient(transparent, rgba(0,0,0,0.78) 24px, rgba(0,0,0,0.92));
   font-size: 13px;
   font-weight: 500;
   color: #fff;
+  text-shadow: 0 1px 2px rgba(0,0,0,0.9), 0 0 6px rgba(0,0,0,0.6);
   opacity: 0;
   transition: opacity 0.18s;
   line-height: 1.3;
@@ -3260,3 +3263,108 @@ body.theme--light .legal-page a { color: #4a6c10; }
 
 .achievement-card[data-konami] { cursor: pointer; }
 
+
+/* ─── Modo infinito (endless.html) ──────────────────────────────────────────── */
+.gm-tools { display: inline-flex; gap: 6px; flex-shrink: 0; }
+
+.endless { padding-top: 10px; display: flex; flex-direction: column; gap: 11px; }
+.endless__spinner { margin: 120px auto; }
+.endless__panel, .endless__hud { background: #1b1c21; border-radius: 10px; box-shadow: var(--panel-shadow); }
+.endless__panel { padding: 24px 22px 26px; width: 100%; max-width: 520px; margin: 24px auto; }
+.endless__title { font-family: 'Barlow Condensed', sans-serif; font-size: 28px; font-weight: 800; text-align: center; margin-bottom: 14px; }
+.endless__text { text-align: center; color: #a0a0aa; line-height: 1.5; margin-bottom: 14px; }
+.endless__text--error { color: #f06060; }
+.endless__rules { display: grid; gap: 10px; font-size: 15px; line-height: 1.45; color: #a0a0aa; margin-bottom: 20px; }
+.endless__rules strong { color: #ddd9cf; font-weight: 600; }
+.endless__keys { font-size: 12px; color: #7a7a88; text-align: center; margin-top: 16px; }
+.endless__cta { background: #b8e030; color: #16171a; --k-e: #5e7413; --k-hl: rgba(255,255,255,0.45); }
+.endless__panel--end .endless__cta { margin-top: 18px; }
+.endless__prep { height: 10px; border-radius: 5px; background: var(--well-bg); box-shadow: var(--well-shadow); overflow: hidden; }
+.endless__prep i { display: block; height: 100%; width: 0; background: #b8e030; transition: width 0.3s; }
+
+/* Marcador: vidas y escudo, datos de la run y barra de estilo */
+.endless__hud { padding: 10px 12px 12px; display: grid; grid-template-columns: auto 1fr; gap: 10px 16px; align-items: center; }
+.endless__lives { display: flex; align-items: center; gap: 4px; }
+.endless__lives svg { width: 22px; height: 22px; display: block; }
+.endless__heart { color: #e04848; }
+.endless__heart--lost { color: #33343d; }
+.endless__shield { margin-left: 5px; color: #33343d; }
+.endless__shield--on { color: #6fb8f0; filter: drop-shadow(0 0 5px rgba(111,184,240,0.6)); }
+.endless__shield--break { animation: endless-break 0.7s ease-out both; }
+@keyframes endless-break { 0% { color: #fff; transform: scale(1.7); } 30% { color: #6fb8f0; transform: scale(1.3) rotate(-14deg); } 100% { color: #33343d; transform: none; } }
+.endless__stats { display: flex; justify-content: flex-end; gap: 20px; }
+.endless__stat { text-align: right; font-family: 'Barlow Condensed', sans-serif; }
+.endless__stat span { display: block; font-size: 12px; color: #8a8a96; }
+.endless__stat strong { font-size: 22px; line-height: 1; font-variant-numeric: tabular-nums; }
+
+.endless__style { --rank: #8a8a96; grid-column: 1 / -1; display: flex; align-items: center; gap: 12px; }
+.endless__style[data-rank="C"]   { --rank: #5a9bd8; }
+.endless__style[data-rank="B"]   { --rank: #4fc08a; }
+.endless__style[data-rank="A"]   { --rank: #b8e030; }
+.endless__style[data-rank="S"]   { --rank: #f0c040; }
+.endless__style[data-rank="SS"]  { --rank: #f08030; }
+.endless__style[data-rank="SSS"] { --rank: #f04860; }
+.endless__rank { font-family: 'Barlow Condensed', sans-serif; font-size: 36px; font-weight: 800; line-height: 1; min-width: 56px; text-align: center; color: var(--rank); }
+.endless__bar { flex: 1; height: 14px; border-radius: 7px; background: var(--well-bg); box-shadow: var(--well-shadow); overflow: hidden; }
+.endless__bar i { display: block; height: 100%; background: var(--rank); transform-origin: left; }
+.endless__mult { font-family: 'Barlow Condensed', sans-serif; font-size: 20px; font-weight: 700; min-width: 44px; text-align: right; color: var(--rank); }
+
+/* Se responde con un solo toque, sin modal: los nombres se ven siempre */
+.endless__round .cover-item { width: 100%; font-family: inherit; }
+.endless__round .cover-item:disabled { cursor: default; filter: none; }
+.endless__round .cover-item__label { opacity: 1; }
+.endless__wait { min-height: 240px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; }
+
+.endless__actions { min-height: 108px; }
+.endless__result { font-family: 'Barlow Condensed', sans-serif; font-size: 24px; font-weight: 800; text-align: center; margin-bottom: 8px; }
+.endless__result--hit  { color: #b8e030; }
+.endless__result--miss { color: #f06060; }
+.endless__result small { font-size: 16px; opacity: 0.8; }
+/* El botón se va llenando hasta que pasa solo a la siguiente ronda */
+.endless__next { position: relative; overflow: hidden; background: #2a2b33; color: #b8e030; max-width: 280px; margin: 0 auto; }
+.endless__next span { position: relative; }
+.endless__next--auto::before {
+  content: ''; position: absolute; inset: 0; background: rgba(184,224,48,0.18); transform-origin: left;
+  animation: endless-next var(--next-ms, 2500ms) linear both;
+}
+@keyframes endless-next { from { transform: scaleX(0); } }
+.endless__tools { display: flex; justify-content: space-between; margin-top: 14px; font-size: 13px; color: #8a8a96; }
+.endless__tools label { display: flex; align-items: center; gap: 6px; cursor: pointer; }
+.endless__tools input { accent-color: #b8e030; }
+.endless__tools button { color: inherit; font-size: inherit; text-decoration: underline; }
+
+.endless-chest {
+  position: absolute; inset: 0; z-index: 2; border-radius: inherit; background: rgba(14,14,18,0.86);
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; text-align: center;
+  animation: endless-fade 0.2s both; pointer-events: none;
+}
+.endless-chest strong { font-family: 'Barlow Condensed', sans-serif; font-size: 24px; color: #f0c868; }
+.endless-chest span { color: #ddd9cf; font-size: 15px; }
+.endless-chest__svg { width: 104px; overflow: visible; }
+.endless-chest__lid { transform-origin: 6px 26px; animation: endless-lid 0.5s 0.35s cubic-bezier(0.3, 1.6, 0.5, 1) both; }
+.endless-chest__glow { animation: endless-fade 0.4s 0.5s both; }
+@keyframes endless-lid { to { transform: rotate(-24deg); } }
+@keyframes endless-fade { from { opacity: 0; } }
+
+.endless__total { font-family: 'Barlow Condensed', sans-serif; font-size: 52px; font-weight: 800; line-height: 1; text-align: center; color: #b8e030; margin-bottom: 18px; }
+.endless__total span { font-size: 18px; color: #8a8a96; }
+.endless__boxes { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+
+body.theme--light :is(.endless__panel, .endless__hud) { background: #eceae4; }
+body.theme--light .endless__rules strong { color: #2a2a30; }
+body.theme--light :is(.endless__text, .endless__rules, .endless__stat span, .endless__tools, .endless__keys, .endless__total span) { color: #62626e; }
+body.theme--light :is(.endless__heart--lost, .endless__shield:not(.endless__shield--on)) { color: #c4c1b8; }
+body.theme--light :is(.endless__total, .endless__result--hit) { color: #4a6c10; }
+body.theme--light :is(.endless__text--error, .endless__result--miss) { color: #b02020; }
+body.theme--light .endless__next { background: #d6d3cb; color: #3c5a0c; }
+body.theme--light :is(.endless__rank, .endless__mult) { color: color-mix(in srgb, var(--rank) 62%, #000); }
+@media (max-width: 520px) {
+  .endless__stats { gap: 12px; }
+  .endless__round .covers-grid { grid-template-columns: repeat(2, 1fr); margin: 0 auto;
+    /* Que quepa todo sin desplazar la página, según lo alta que sea la pantalla */
+    max-width: clamp(220px, (100dvh - 480px) / 1.4, 330px); }
+  .endless__tools { justify-content: center; gap: 22px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .endless-chest, .endless-chest__lid, .endless-chest__glow, .endless__shield--break { animation-duration: 0.01s; animation-delay: 0s; }
+}

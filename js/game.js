@@ -1299,56 +1299,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     }
   }
 
-  // Volumen
-  const volSlider  = document.getElementById('vol-slider');
-  const volBtn     = document.getElementById('btn-vol');
-  let prevVol = 80;
-
-  const savedVol = parseInt(localStorage.getItem('ostquest_vol'));
-  if (!isNaN(savedVol)) { volSlider.value = savedVol; prevVol = savedVol || 80; }
-
-  function updateVolIcon(v) {
-    const waves = document.getElementById('vol-waves');
-    const muted = v === 0;
-    if (volBtn) volBtn.classList.toggle('muted', muted);
-    if (waves)  waves.style.display = muted ? 'none' : '';
-  }
-  updateVolIcon(parseInt(volSlider.value));
-
-  volSlider.addEventListener('input', () => {
-    const v = parseInt(volSlider.value);
-    if (v > 0) prevVol = v;
-    setGameVolume(v);
-    updateVolIcon(v);
-  });
-
-  // Clic en el altavoz: silenciar / reactivar
-  if (volBtn) {
-    volBtn.addEventListener('click', (e) => {
-      e.stopPropagation();
-      // En pantallas táctiles no hay hover: el toque abre/cierra la barra (se silencia bajándola a 0)
-      if (window.matchMedia('(hover: none)').matches) {
-        volBtn.closest('.vol-control')?.classList.toggle('open');
-        return;
-      }
-      const current = parseInt(volSlider.value);
-      if (current === 0) {
-        volSlider.value = prevVol;
-        setGameVolume(prevVol);
-        updateVolIcon(prevVol);
-      } else {
-        prevVol = current;
-        volSlider.value = 0;
-        setGameVolume(0);
-        updateVolIcon(0);
-      }
-    });
-    // Tocar fuera cierra la barra abierta en táctil
-    document.addEventListener('click', (e) => {
-      const ctl = volBtn.closest('.vol-control');
-      if (ctl && !ctl.contains(e.target)) ctl.classList.remove('open');
-    });
-  }
+  initVolumeControl();
 
   // Repintar contenido dinámico al cambiar de idioma
   document.addEventListener('langchange', () => {

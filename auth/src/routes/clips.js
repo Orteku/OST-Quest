@@ -45,10 +45,26 @@ export function clipKey(url, startSeconds) {
   return (h >>> 0).toString(16).padStart(8, '0');
 }
 
-const isCacheable = url => /^https:\/\//i.test(url);
+export const isCacheable = url => /^https:\/\//i.test(url);
 const isMp3       = url => /\.mp3(\?|$)/i.test(url);
 const MAX_WHOLE_BYTES = 24 * 1024 * 1024;   // los no MP3 van enteros: KV admite hasta 25 MiB por valor
 const AUDIO_TYPES = { m4a: 'audio/mp4', mp4: 'audio/mp4', aac: 'audio/aac', ogg: 'audio/ogg', opus: 'audio/ogg', wav: 'audio/wav', flac: 'audio/flac' };
+
+// Descarga una canción y se queda con el tramo que suena → { bytes, offset, type }. offset: segundo del
+// fragmento en el que cae startSeconds. También la usa el modo infinito (routes/endless.js)
+export async function fetchClip(url, start) {
+  const r = await fetch(url, { signal: AbortSignal.timeout(FETCH_TIMEOUT_MS) });
+  if (!r.ok) throw new Error('HTTP ' + r.status);
+  if (isMp3(url)) {
+    const cut = await cutMp3(r, Math.max(0, start - MARGIN_SECS), start + PLAY_SECS + MARGIN_SECS);
+    return { bytes: cut.bytes, offset: Math.round((start - cut.clipStart) * 1000) / 1000, type: 'audio/mpeg' };
+  }
+  if (Number(r.headers.get('Content-Length')) > MAX_WHOLE_BYTES) throw new Error('too_big');
+  const bytes = await r.arrayBuffer();
+  if (bytes.byteLength > MAX_WHOLE_BYTES) throw new Error('too_big');
+  const ext = (url.match(/\.([a-z0-9]+)(\?|$)/i)?.[1] || '').toLowerCase();
+  return { bytes, offset: start, type: AUDIO_TYPES[ext] || r.headers.get('Content-Type') || 'application/octet-stream' };
+}
 
 // Los fragmentos de un día caducan solos 6 h después de que acabe su quest (03:00 UTC del día siguiente)
 const expiresAt = date => Math.floor((Date.parse(date + 'T03:00:00Z') + DAY_MS + 6 * 3_600_000) / 1000);
@@ -101,22 +117,7 @@ export async function prepareClips(env, db) {
 
   for (const p of pending.slice(0, MAX_PER_RUN)) {
     try {
-      const r = await fetch(p.url, { signal: AbortSignal.timeout(FETCH_TIMEOUT_MS) });
-      if (!r.ok) throw new Error('HTTP ' + r.status);
-      let bytes, offset, type = 'audio/mpeg';
-      if (isMp3(p.url)) {
-        const from = Math.max(0, p.start - MARGIN_SECS);
-        const cut  = await cutMp3(r, from, p.start + PLAY_SECS + MARGIN_SECS);
-        bytes  = cut.bytes;
-        offset = Math.round((p.start - cut.clipStart) * 1000) / 1000;
-      } else {
-        if (Number(r.headers.get('Content-Length')) > MAX_WHOLE_BYTES) throw new Error('too_big');
-        bytes  = await r.arrayBuffer();
-        if (bytes.byteLength > MAX_WHOLE_BYTES) throw new Error('too_big');
-        offset = p.start;
-        const ext = (p.url.match(/\.([a-z0-9]+)(\?|$)/i)?.[1] || '').toLowerCase();
-        type = AUDIO_TYPES[ext] || r.headers.get('Content-Type') || 'application/octet-stream';
-      }
+      const { bytes, offset, type } = await fetchClip(p.url, p.start);
       await env.CLIPS.put(clipKV(p.date, p.hash), bytes, { expiration: expiresAt(p.date), metadata: { type } });
       idx[p.date][p.hash] = offset;
       dirtyIdx.add(p.date);

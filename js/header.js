@@ -8,6 +8,7 @@
 // Orden de carga: i18n.js → specials.js → achievements.js → daily.js → supabase.js → auth.js → header.js → (script de la página)
 
 const IS_GAME_PAGE = document.body.dataset.page === 'game';
+const HAS_VOLUME   = 'volume' in document.body.dataset;  // páginas con reproductor (player.js)
 
 // Direcciones sin extensión (oestiquest.com/ranking): GitHub Pages sirve ranking.html igual.
 // Si se entra por un enlace antiguo con .html (o por /index.html), solo se limpia la barra de direcciones
@@ -51,7 +52,7 @@ function _siteControlsHTML() {
   return `
   <button class="theme-btn" id="btn-theme" aria-label="Modo claro">${_ICON_SUN}</button>
   <div class="settings-panel">
-    ${IS_GAME_PAGE ? `<div class="vol-control" id="vol-control">
+    ${HAS_VOLUME ? `<div class="vol-control" id="vol-control">
       <button class="vol-btn" id="btn-vol" aria-label="Volumen">
         <svg id="vol-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
           <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/>

@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="robots" content="noindex">
+  <title>Modo infinito — Oesti Quest</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="css/style.css">
+  <link rel="icon" type="image/png" sizes="48x48" href="img/logo.png">
+</head>
+<body data-page="endless" data-volume data-title-key="endless_page_title">
+<script>if(localStorage.getItem('ostquest_theme')==='light')document.body.classList.add('theme--light');</script>
+
+<div class="site-header-wrap" id="site-header"></div>
+
+<div class="app-wrapper">
+  <div id="site-controls"></div>
+  <main class="endless" id="endless"><div class="loading-spinner endless__spinner"></div></main>
+  <footer class="site-footer" id="site-footer"></footer>
+</div>
+
+<script src="js/database.js"></script>
+<script src="js/i18n.js"></script>
+<script src="js/specials.js"></script>
+<script src="js/achievements.js"></script>
+<script src="js/daily.js"></script>
+<script src="js/algorithm.js"></script>
+<script src="js/assets.js"></script>
+<script src="js/player.js"></script>
+<script src="js/supabase.js"></script>
+<script src="js/auth.js"></script>
+<script src="js/header.js"></script>
+<script src="js/endless.js"></script>
+</body>
+</html>

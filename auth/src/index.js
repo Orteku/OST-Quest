@@ -8,6 +8,7 @@ import { handleSteamStart, handleSteamCallback } from './routes/steam.js';
 import { handleGetMe, handleSetUsername, handleUnlink, handleDeleteAccount, handleGetAchievements, handleUnlockAchievement, handleSetAvatar, handleBackfillAchievements, handleGetPublicPlayer, handleLinkTicket } from './routes/user.js';
 import { handleGmLogin, handleGmGetGames, handleGmSaveGames, handleGmGetTranslations, handleGmSaveTranslations, handleGmGetSpecials, handleGmSaveSpecials, handleGmLinkStatus, handleGmGetAchievements, handleGmSaveAchievements } from './routes/gm.js';
 import { prepareClips, handleGetClipIndex, handleGetClip } from './routes/clips.js';
+import { handleEndlessReady, handleEndlessClip } from './routes/endless.js';
 import { handleSubmitScore, handleMigrateScores, handleGetStats, handleGetResults, handleFillResults, handleGetHistory } from './routes/scores.js';
 
 export default {
@@ -80,6 +81,11 @@ export default {
       if (clipIdx) return handleGetClipIndex(request, env, clipIdx[1]);
       const clip = method === 'GET' && path.match(/^\/clip\/(\d{4}-\d{2}-\d{2})\/([0-9a-f]{8})(?:\.mp3|\/([a-z0-9]{1,16}\.[a-z0-9]{2,4}))$/);
       if (clip) return handleGetClip(request, env, clip[1], clip[2], clip[3]);
+
+      // ── Modo infinito (en pruebas, solo rol GM) ─────────────────────────
+      if (path === '/endless/ready' && method === 'GET') return handleEndlessReady(request, env, db);
+      const endlessClip = method === 'GET' && path.match(/^\/endless\/clip\/(\d{1,6})\/([0-9a-f]{8})$/);
+      if (endlessClip) return handleEndlessClip(request, env, ctx, db, Number(endlessClip[1]), endlessClip[2]);
 
       // ── Datos públicos (tarjeta de jugador del ranking) ─────────────────
       const playerMatch = method === 'GET' && path.match(/^\/public\/player\/([a-zA-Z0-9_]{1,40})$/);
