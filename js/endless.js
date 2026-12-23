@@ -21,6 +21,10 @@ const EL = {
   startMaxWait: 12000,  // … o las que haya pasado este tiempo
   fromReserve: 2,       // primeras rondas que salen de los fragmentos ya guardados en el worker
   maxFails: 12,         // fallos seguidos antes de darlo por imposible
+  // Arranque fácil: popularidad mínima del juego hasta esa ronda (después, cualquiera). Hasta easyUntil
+  // tampoco hay grupos en modo estricto (señuelos muy parecidos)
+  easy: [{ until: 1, pop: 6 }, { until: 3, pop: 5 }, { until: 6, pop: 4 }, { until: 10, pop: 3 }],
+  easyUntil: 6,
   nextOk: 2500, nextFail: 4500,   // ms hasta la siguiente ronda
 };
 
@@ -57,9 +61,12 @@ function markHeard(hash) {
 const isPlayable = tr => /^https:\/\//i.test(tr?.mp3Url || '');
 const pickRandom = arr => arr[Math.floor(Math.random() * arr.length)];
 
-// → { game, trackIndex, hash } de un juego que no haya sido respuesta en esta run
-function pickSong(r, useReserve) {
-  const free = g => !r.used.has(g.id) && !blocked.has(g.id);
+const minPop = round => EL.easy.find(e => round <= e.until)?.pop ?? 0;
+
+// → { game, trackIndex, hash } de un juego que no haya sido respuesta en esta run, para la ronda indicada
+function pickSong(r, round, useReserve) {
+  const pop  = minPop(round);
+  const free = g => g.pop >= pop && !r.used.has(g.id) && !blocked.has(g.id);
   if (useReserve) {
     const heard = new Set(loadHeard());
     const ready = reserve.filter(s => free(s.game) && !r.tried.has(s.hash));
@@ -81,9 +88,9 @@ function pickSong(r, useReserve) {
 }
 
 // Mismos señuelos que la quest del día: popularidad parecida y uno de cada tres grupos en modo estricto
-function pickCovers({ game, trackIndex }) {
+function pickCovers({ game, trackIndex }, round) {
   const tags    = effectiveTags(game, game.tracks[trackIndex]);
-  const weights = Math.random() < 1 / 3 ? WEIGHTS.strict : WEIGHTS.normal;
+  const weights = round > EL.easyUntil && Math.random() < 1 / 3 ? WEIGHTS.strict : WEIGHTS.normal;
   const near    = GAME_DB.filter(g => g.id !== game.id && Math.abs(g.pop - game.pop) <= 1);
   const decoys  = weightedPickN(near, game, tags, weights, Math.random, 3);
   return seededShuffle([game, ...decoys], Math.random);
@@ -101,7 +108,7 @@ async function fetchSong(song, signal) {
   return { url: URL.createObjectURL(await res.blob()), offset };
 }
 
-// Mantiene EL.ahead rondas preparadas. Entran en la cola según llegan: una lenta no retrasa a las demás
+// Mantiene EL.ahead rondas preparadas. Se juegan en orden, pero si una tarda se pasa a la siguiente que esté lista
 function fillQueue(r) {
   while (!r.over && !r.broken && r.loading < EL.parallel && r.queue.length + r.loading < EL.ahead) {
     r.loading++;
@@ -110,18 +117,19 @@ function fillQueue(r) {
 }
 
 async function prepareRound(r) {
+  const round = ++r.prepared;   // ronda para la que se prepara: decide la dificultad y el orden en la cola
   for (let attempt = 0; !r.over; attempt++) {
     // Las primeras rondas salen de lo ya guardado; y si las fuentes fallan, también se tira de ahí
-    const useReserve = attempt >= 2 ? 'any' : r.picked < EL.fromReserve ? 'new' : null;
-    const song = pickSong(r, useReserve);
-    r.picked++;
+    const useReserve = attempt >= 2 ? 'any' : round <= EL.fromReserve ? 'new' : null;
+    const song = pickSong(r, round, useReserve);
     r.used.add(song.game.id);
     r.tried.add(song.hash);
     try {
       const clip = await fetchSong(song, r.abort.signal);
       if (r.over) { URL.revokeObjectURL(clip.url); return; }
       r.fails = 0;
-      r.queue.push({ ...song, ...clip, covers: pickCovers(song) });
+      r.queue.push({ ...song, ...clip, slot: round, covers: pickCovers(song, round) });
+      r.queue.sort((a, b) => a.slot - b.slot);
       new Image().src = localizeGame(song.game).cover;
       return;
     } catch (e) {
@@ -142,7 +150,9 @@ function onQueueChange(r) {
     closeRun(r); run = null; view = 'error'; return render();
   }
   if (view === 'preparing') {
-    const enough = r.queue.length >= EL.startWith || (r.queue.length && (r.broken || Date.now() - r.startedAt > EL.startMaxWait));
+    // La primera ronda siempre es la fácil: no se empieza sin ella
+    const first  = r.queue[0]?.slot === 1;
+    const enough = r.broken ? r.queue.length : first && (r.queue.length >= EL.startWith || Date.now() - r.startedAt > EL.startMaxWait);
     if (enough) return nextRound();
     const bar = document.getElementById('el-prep');
     if (bar) bar.style.width = `${r.queue.length / EL.startWith * 100}%`;
@@ -154,7 +164,7 @@ function onQueueChange(r) {
 function startRun() {
   if (run) closeRun(run);
   run = {
-    queue: [], loading: 0, picked: 0, fails: 0, swapped: 0, used: new Set(), tried: new Set(), abort: new AbortController(),
+    queue: [], loading: 0, prepared: 0, fails: 0, swapped: 0, used: new Set(), tried: new Set(), abort: new AbortController(),
     startedAt: Date.now(), broken: false, waiting: false, over: false,
     round: 0, lives: EL.lives, shield: false, streak: 0, style: 0, points: 0,
     hits: 0, bestStreak: 0, maxRank: 0, multSum: 0, times: [], chests: 0,
@@ -400,6 +410,7 @@ function renderPlay() {
         <span class="endless__shield${r.shield ? ' endless__shield--on' : res?.blocked ? ' endless__shield--break' : ''}" title="${t('endless_shield')}">${_ICON_SHIELD}</span></div>
       <div class="endless__stats">${stat('endless_round', Math.max(1, r.round))}${stat('endless_streak', r.streak)}${stat('endless_points', fmtNum(r.points))}</div>
       <div class="endless__style" id="el-style"><b class="endless__rank"></b><div class="endless__bar"><i></i></div><span class="endless__mult"></span></div>
+      ${chestMeterHTML(r)}
     </section>
     <section class="col endless__round${res ? res.hit ? ' col--correct' : ' col--wrong' : ''}">
       ${cur ? `<div class="col__header col__header--clickable" id="el-song"></div><div class="covers-grid">${covers}</div>`
@@ -424,6 +435,15 @@ function renderPlay() {
   document.getElementById('el-next')?.addEventListener('click', advance);
   document.getElementById('el-pause').addEventListener('change', togglePause);
   document.getElementById('el-quit').addEventListener('click', quitRun);
+}
+
+// Aciertos seguidos que faltan para el próximo cofre, con una marca por acierto
+function chestMeterHTML(r) {
+  const done = r.result?.chest ? EL.chestEvery : r.streak % EL.chestEvery;
+  const left = EL.chestEvery - done;
+  const text = !left ? t('endless_chest') : t(left === 1 ? 'endless_chest_in_one' : 'endless_chest_in').replace('{n}', left);
+  return `<div class="endless__chest-meter${left <= 3 ? ' endless__chest-meter--near' : ''}"><span>${text}</span>
+    <div aria-hidden="true">${Array.from({ length: EL.chestEvery }, (_, i) => `<i${i < done ? ' class="on"' : ''}></i>`).join('')}</div></div>`;
 }
 
 function renderSongHeader() {

@@ -3309,6 +3309,17 @@ body.theme--light .legal-page a { color: #4a6c10; }
 .endless__bar i { display: block; height: 100%; background: var(--rank); transform-origin: left; }
 .endless__mult { font-family: 'Barlow Condensed', sans-serif; font-size: 20px; font-weight: 700; min-width: 44px; text-align: right; color: var(--rank); }
 
+/* Lo que falta para el cofre: una marca por acierto seguido */
+.endless__chest-meter { grid-column: 1 / -1; display: flex; align-items: center; gap: 12px; font-size: 13px; color: #8a8a96; }
+.endless__chest-meter span { white-space: nowrap; font-variant-numeric: tabular-nums; }
+.endless__chest-meter div { flex: 1; display: flex; gap: 3px; }
+.endless__chest-meter i { flex: 1; height: 5px; border-radius: 2px; background: #33343d; }
+.endless__chest-meter i.on { background: #d4a84b; }
+.endless__chest-meter--near span { color: #f0c868; }
+body.theme--light .endless__chest-meter { color: #62626e; }
+body.theme--light .endless__chest-meter i:not(.on) { background: #c4c1b8; }
+body.theme--light .endless__chest-meter--near span { color: #7a5410; }
+
 /* Se responde con un solo toque, sin modal: los nombres se ven siempre */
 .endless__round .cover-item { width: 100%; font-family: inherit; }
 .endless__round .cover-item:disabled { cursor: default; filter: none; }
@@ -3362,7 +3373,7 @@ body.theme--light :is(.endless__rank, .endless__mult) { color: color-mix(in srgb
   .endless__stats { gap: 12px; }
   .endless__round .covers-grid { grid-template-columns: repeat(2, 1fr); margin: 0 auto;
     /* Que quepa todo sin desplazar la página, según lo alta que sea la pantalla */
-    max-width: clamp(220px, (100dvh - 480px) / 1.4, 330px); }
+    max-width: clamp(220px, (100dvh - 510px) / 1.4, 330px); }
   .endless__tools { justify-content: center; gap: 22px; }
 }
 @media (prefers-reduced-motion: reduce) {

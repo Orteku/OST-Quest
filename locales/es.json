@@ -166,6 +166,8 @@
   "endless_miss": "Fallo",
   "endless_blocked": "¡El escudo te ha salvado!",
   "endless_chest": "¡Has encontrado un cofre!",
+  "endless_chest_in": "Cofre en {n} aciertos seguidos",
+  "endless_chest_in_one": "Cofre en 1 acierto",
   "endless_chest_shield": "Contiene un escudo",
   "endless_chest_points": "Ya tienes escudo: +{n} puntos",
   "endless_over": "Fin de la run",

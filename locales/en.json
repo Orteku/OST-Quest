@@ -167,6 +167,8 @@
   "endless_miss": "Miss",
   "endless_blocked": "Your shield saved you!",
   "endless_chest": "You found a chest!",
+  "endless_chest_in": "Chest in {n} hits in a row",
+  "endless_chest_in_one": "Chest in 1 hit",
   "endless_chest_shield": "There's a shield inside",
   "endless_chest_points": "You already have a shield: +{n} points",
   "endless_over": "Run over",
