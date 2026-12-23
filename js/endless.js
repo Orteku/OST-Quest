@@ -15,7 +15,7 @@ const EL = {
   // Lo que sube la barra al acertar (100 = un rango): gainMax al instante y gainSlope menos por segundo
   gainMax: 70, gainSlope: 2, gainMin: 30,
   rankCushion: 25,      // al subir de rango se entra al menos con esto, para no perderlo al segundo
-  ahead: 10,            // rondas preparadas por delante
+  ahead: 5,             // rondas preparadas por delante
   parallel: 3,          // descargas a la vez
   startWith: 3,         // canciones listas para poder empezar…
   startMaxWait: 12000,  // … o las que haya pasado este tiempo
