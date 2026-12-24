@@ -387,10 +387,16 @@
     .track-header > label:first-child { flex: 1; min-width: 0; }
     .tags-row { display: flex; flex-direction: column; gap: 5px; margin-top: 4px; }
     .track-block .tags-row { margin-top: 0; }
-    .dlc-row img { width: 30px; height: 40px; object-fit: cover; border-radius: 4px; flex-shrink: 0; }
-    .dlc-row img[hidden] { display: none; }
-    .dlc-add { align-self: flex-start; opacity: 0.6; }
-    .dlc-add:hover { opacity: 1; }
+    /* Bloque de DLC: portada a la izquierda y los campos de la canción a la derecha */
+    .dlc-block { flex-direction: row; align-items: flex-start; gap: 10px; margin-top: 10px; padding-top: 10px; border-top: 1px dashed var(--line, #2a2c34); }
+    .dlc-block > button.danger { top: 10px; }
+    .dlc-fields { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
+    .dlc-cover { position: relative; flex: none; width: 66px; height: 88px; margin-top: 18px; border-radius: 6px; overflow: hidden;
+      background: var(--well-bg); box-shadow: var(--well-shadow); display: grid; place-items: center; }
+    .dlc-cover span { font-size: 10px; color: var(--muted); text-align: center; padding: 4px; }
+    .dlc-cover img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+    .dlc-cover img[hidden] { display: none; }
+    .track-add-btns { display: flex; gap: 6px; margin-top: 8px; }
     .tags-input { width: 100%; }
     .tag-suggestions { display: flex; flex-wrap: wrap; gap: 4px; min-height: 4px; }
     /* Tags como pilotos: hueco con un led que se enciende (no son botones, no tienen canto) */
@@ -1149,10 +1155,16 @@
     return url.replace('archive.org/details/', 'archive.org/download/');
   }
 
-  let _dlcOpenTrack = null;  // pista con los campos de DLC abiertos y aún vacíos
+  // Una canción por DLC: la pista con nombre o portada de DLC se pinta como bloque de DLC, debajo de las
+  // canciones normales. Las recién añadidas con "+ DLC" aún vacías se recuerdan aquí.
+  const _dlcTracks = new WeakSet();
+  const isDlcTrack = t => !!(t.dlc || t.dlc_cover || _dlcTracks.has(t));
 
   function tracksSectionHtml(tracks) {
-    const rows = tracks.map((track, ti) => {
+    const order = tracks.map((t, ti) => ti);
+    order.sort((a, b) => isDlcTrack(tracks[a]) - isDlcTrack(tracks[b]) || a - b);
+    const rows = order.map(ti => {
+      const track = tracks[ti];
       const srcVal   = escapeHtml(track.mp3Url || '');
       const stVal    = escapeHtml(secondsToTime(track.startSeconds));
       const titleVal  = escapeHtml(track.title || "");
@@ -1173,14 +1185,23 @@
           <label><input class="tags-input" data-field="trackTags" data-track="${ti}" value="${escapeHtml((track.tags || []).join(', '))}" placeholder="tags..." /></label>
           <div class="tag-suggestions">${trackTagSuggestionsHtml(track.tags || [])}</div>
         </div>`;
-      const dlcRow = track.dlc || track.dlc_cover || track === _dlcOpenTrack ? `<div class="track-header dlc-row">
-          <label style="flex:1;min-width:0"><span>DLC</span><input data-field="dlc" data-track="${ti}" placeholder="Nombre del DLC" value="${escapeHtml(track.dlc || "")}" /></label>
-          <label style="flex:2;min-width:0"><span>Portada del DLC</span><input data-field="dlc_cover" data-track="${ti}" placeholder="https://..." value="${escapeHtml(track.dlc_cover || "")}" /></label>
-          <img data-dlcimg="${ti}" alt="" ${track.dlc_cover ? `src="${escapeHtml(track.dlc_cover)}"` : "hidden"} />
-        </div>` : `<button type="button" class="small dlc-add" data-action="addDlc" data-track="${ti}" title="La canción es de un DLC">+ DLC</button>`;
-      return `<div class="track-block${isFirst ? '' : ' track-block--extra'}">${removeBtn}${titleLabel}${srcRow}${linkNoteHtml(track.mp3Url, ti)}${trackTagsRow}${dlcRow}</div>`;
+      if (isDlcTrack(track)) {
+        const dlcFields = `<div class="track-header">
+            <label style="flex:1;min-width:0"><span>DLC</span><input data-field="dlc" data-track="${ti}" placeholder="Nombre del DLC" value="${escapeHtml(track.dlc || "")}" /></label>
+            <label style="flex:1;min-width:0"><span>Portada del DLC</span><input data-field="dlc_cover" data-track="${ti}" placeholder="https://..." value="${escapeHtml(track.dlc_cover || "")}" /></label>
+          </div>`;
+        const dlcCover = `<div class="dlc-cover"><span>Sin portada</span><img data-dlcimg="${ti}" alt="" onerror="this.hidden=true" ${track.dlc_cover ? `src="${escapeHtml(track.dlc_cover)}"` : "hidden"} /></div>`;
+        _dlcTracks.add(track);                          // sigue siendo DLC aunque se vacíen nombre y portada
+        const dlcRemove = `<button class="small danger" data-action="removeTrack" data-track="${ti}"${tracks.length > 1 ? '' : ' disabled title="Es la única canción del juego"'}>✕</button>`;
+        return `<div class="track-block track-block--extra dlc-block">${dlcRemove}
+          ${dlcCover}<div class="dlc-fields">${dlcFields}${titleLabel}${srcRow}${linkNoteHtml(track.mp3Url, ti)}${trackTagsRow}</div></div>`;
+      }
+      return `<div class="track-block${isFirst ? '' : ' track-block--extra'}">${removeBtn}${titleLabel}${srcRow}${linkNoteHtml(track.mp3Url, ti)}${trackTagsRow}</div>`;
     }).join("");
-    return rows + `<button class="small" data-action="addTrack" style="margin-top:6px">+</button>`;
+    return rows + `<div class="track-add-btns">
+        <button class="small" data-action="addTrack">+ Canción</button>
+        <button class="small" data-action="addDlc" title="Añade una canción de un DLC, con su nombre y portada">+ DLC</button>
+      </div>`;
   }
 
   function parseGameDb(text) {
@@ -1880,10 +1901,12 @@
       setDirty(true);
       row.querySelector(".tracks-section").innerHTML = tracksSectionHtml(db[index].tracks);
     } else if (action === "addDlc") {
-      const ti = Number(btn.dataset.track);
-      _dlcOpenTrack = db[index].tracks[ti];
+      const track = { title: "", artist: "", mp3Url: "", startSeconds: 0, tags: [], dlc: "", dlc_cover: "" };
+      _dlcTracks.add(track);
+      db[index].tracks.push(track);
+      setDirty(true);
       row.querySelector(".tracks-section").innerHTML = tracksSectionHtml(db[index].tracks);
-      row.querySelector(`input[data-field="dlc"][data-track="${ti}"]`)?.focus();
+      row.querySelector(`input[data-field="dlc"][data-track="${db[index].tracks.length - 1}"]`)?.focus();
     } else if (action === "removeTrack") {
       const ti = Number(btn.dataset.track);
       if (db[index].tracks.length > 1) {
