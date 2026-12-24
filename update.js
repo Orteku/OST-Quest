@@ -183,10 +183,14 @@ const stSorted = [...GAME_DB].sort((a, b) =>
 const stEntries = stSorted.map(game => {
   const lg    = localizeEs(game);
   const year  = game.year ? `<span class="st-year">${game.year}</span>` : '';
-  const tracks = game.tracks.map(tr => {
+  const trackHtml = tr => {
     const artist = tr.artist ? `<span class="st-track__artist">${escHtml(tr.artist)}</span>` : '';
-    return `<li class="st-track"><span class="st-track__title">${escHtml(tr.title || '—')}</span>${tr.dlc ? ` <span class="st-track__dlc">(${escHtml(tr.dlc)})</span>` : ''}${artist}</li>`;
-  }).join('');
+    return `<li class="st-track"><span class="st-track__title">${escHtml(tr.title || '—')}</span>${artist}</li>`;
+  };
+  // Primero las canciones del juego y después un subgrupo por DLC (mismo HTML que js/soundtracks.js)
+  const dlcs   = [...new Set(game.tracks.filter(tr => tr.dlc).map(tr => tr.dlc))];
+  const tracks = game.tracks.filter(tr => !tr.dlc).map(trackHtml).join('')
+    + dlcs.map(name => `<li class="st-dlc"><span class="st-dlc__name">DLC: ${escHtml(name)}</span><ul class="st-tracks">${game.tracks.filter(tr => tr.dlc === name).map(trackHtml).join('')}</ul></li>`).join('');
   return `<div class="st-entry"><h2 class="st-game">${escHtml(lg.game)}${year}</h2><ul class="st-tracks">${tracks}</ul></div>`;
 }).join('\n');
 

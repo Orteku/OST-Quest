@@ -2979,7 +2979,9 @@ body.theme--light .ranking-page .rank-content { background: #eae8e2; }
 }
 .st-track::before { content: "· "; color: #3a3a44; }
 .st-track__title { color: #9898a8; }
-.st-track__dlc { color: #7a7a88; font-size: 11px; }
+.st-dlc { margin-top: 6px; padding-left: 5px; font-size: 12px; line-height: 1.5; }
+.st-dlc__name { color: #9898a8; font-weight: 700; }
+.st-dlc .st-tracks { padding-left: 9px; }
 .st-track__artist { color: #555960; font-size: 11px; }
 .st-track__artist::before { content: " — "; }
 
@@ -3005,6 +3007,7 @@ body.theme--light .st-game      { color: #1e1d28; }
 body.theme--light .st-year      { color: #9898a8; }
 body.theme--light .st-track::before  { color: #c8c4bc; }
 body.theme--light .st-track__title   { color: #3a3a4a; }
+body.theme--light .st-dlc__name      { color: #3a3a4a; }
 body.theme--light .st-track__artist  { color: #9898a8; }
 body.theme--light .st-play-banner        { background: #eae8e2; }
 body.theme--light .st-play-banner__text  { color: #1e1d28; }

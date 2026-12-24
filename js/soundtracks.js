@@ -18,10 +18,17 @@ function renderSoundtracks() {
 
   sorted.forEach(game => {
     const lg = localizeGame(game);
-    const tracksHtml = game.tracks.map(tr => `
+    const trackHtml = tr => `
       <li class="st-track">
-        <span class="st-track__title">${tr.title || '—'}</span>${tr.dlc ? ` <span class="st-track__dlc">(${tr.dlc})</span>` : ''}
+        <span class="st-track__title">${tr.title || '—'}</span>
         ${tr.artist ? `<span class="st-track__artist">${tr.artist}</span>` : ''}
+      </li>`;
+    // Primero las canciones del juego y después un subgrupo por DLC (mismo HTML que genera update.js)
+    const dlcs = [...new Set(game.tracks.filter(tr => tr.dlc).map(tr => tr.dlc))];
+    const tracksHtml = game.tracks.filter(tr => !tr.dlc).map(trackHtml).join('')
+      + dlcs.map(name => `
+      <li class="st-dlc"><span class="st-dlc__name">DLC: ${name}</span>
+        <ul class="st-tracks">${game.tracks.filter(tr => tr.dlc === name).map(trackHtml).join('')}</ul>
       </li>`).join('');
 
     const entry = document.createElement('div');

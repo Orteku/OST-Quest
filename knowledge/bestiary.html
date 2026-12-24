@@ -89,7 +89,7 @@
     /* Botones planos: van dentro de un campo, son pestañas o son iconos sueltos */
     .date-pick-btn, #gpClose, #searchClear { box-shadow: none; }
     :is(.tab-btn, .date-pick-btn, #gpClose, #searchClear):active { transform: none; }
-    img.cover-preview { cursor: zoom-in; }
+    img.cover-preview, .dlc-cover img { cursor: zoom-in; }
     .btn-group { display: flex; gap: 6px; }
     #custom-confirm {
       position: fixed;
@@ -285,7 +285,8 @@
     .yt-row > label { min-width: 0; }
     .yt-row input { width: 100%; min-width: 0; }
     .url-wrap { position: relative; }
-    .url-wrap input { padding-right: 28px; }
+    .url-wrap { min-width: 0; }
+    .url-wrap input { width: 100%; min-width: 0; padding-right: 28px; }
     .url-wrap .mp3-link { position: absolute; right: 8px; top: 50%; transform: translateY(-50%); width: auto; height: auto; }
     input[data-field="startSeconds"], #newStart { width: 65px; min-width: 0; }
     .track-block { display: flex; flex-direction: column; gap: 4px; }
@@ -326,14 +327,6 @@
       font-size: 12px;
       padding: 6px 8px;
     }
-    .cover-link {
-      color: var(--accent);
-      text-decoration: none;
-      font-size: 12px;
-      align-self: center;
-      justify-self: start;
-    }
-    .cover-link:hover { text-decoration: underline; }
     .mp3-link {
       color: var(--muted);
       text-decoration: none;
@@ -1155,6 +1148,16 @@
     return url.replace('archive.org/details/', 'archive.org/download/');
   }
 
+  // Flecha ↗ dentro de una caja de URL (audio, portada, portada de DLC): abre el enlace; gris si está vacía
+  function urlLinkHtml(url, attr, title) {
+    return `<a class="mp3-link" ${attr}${url ? ` href="${escapeHtml(url)}" target="_blank" rel="noopener" title="${title}"` : ''}>↗</a>`;
+  }
+  function setUrlLink(el, url, title) {
+    if (!el) return;
+    if (url) { el.href = url; el.target = '_blank'; el.rel = 'noopener'; el.title = title; }
+    else ['href', 'target', 'rel', 'title'].forEach(a => el.removeAttribute(a));
+  }
+
   // Una canción por DLC: la pista con nombre o portada de DLC se pinta como bloque de DLC, debajo de las
   // canciones normales. Las recién añadidas con "+ DLC" aún vacías se recuerdan aquí.
   const _dlcTracks = new WeakSet();
@@ -1175,7 +1178,7 @@
           <label style="flex:1;min-width:0"><span>Canción</span><input class="track-title-input" data-field="title" data-track="${ti}" placeholder="Canción (opcional)" value="${titleVal}" /></label>
           <label style="flex:1;min-width:0"><span>Artista</span><input data-field="artist" data-track="${ti}" placeholder="Artista (opcional)" value="${artistVal}" /></label>
         </div>`;
-      const mp3Link = `<a class="mp3-link" data-mp3link="${ti}"${track.mp3Url ? ` href="${escapeHtml(track.mp3Url)}" target="_blank" rel="noopener" title="abrir MP3"` : ''}>↗</a>`;
+      const mp3Link = urlLinkHtml(track.mp3Url, `data-mp3link="${ti}"`, 'abrir MP3');
       const srcRow = `<div class="yt-row">
           <label><div class="url-wrap"><input class="field-youtube" data-field="source" data-track="${ti}" placeholder="URL del MP3…" value="${srcVal}" />${mp3Link}</div></label>
           <label><input class="field-youtube" placeholder="0:00" data-field="startSeconds" data-track="${ti}" value="${stVal}" /></label>
@@ -1188,7 +1191,7 @@
       if (isDlcTrack(track)) {
         const dlcFields = `<div class="track-header">
             <label style="flex:1;min-width:0"><span>DLC</span><input data-field="dlc" data-track="${ti}" placeholder="Nombre del DLC" value="${escapeHtml(track.dlc || "")}" /></label>
-            <label style="flex:1;min-width:0"><span>Portada del DLC</span><input data-field="dlc_cover" data-track="${ti}" placeholder="https://..." value="${escapeHtml(track.dlc_cover || "")}" /></label>
+            <label style="flex:1;min-width:0"><span>Portada del DLC</span><div class="url-wrap"><input data-field="dlc_cover" data-track="${ti}" placeholder="https://..." value="${escapeHtml(track.dlc_cover || "")}" />${urlLinkHtml(track.dlc_cover, `data-dlclink="${ti}"`, 'abrir portada')}</div></label>
           </div>`;
         const dlcCover = `<div class="dlc-cover"><span>Sin portada</span><img data-dlcimg="${ti}" alt="" onerror="this.hidden=true" ${track.dlc_cover ? `src="${escapeHtml(track.dlc_cover)}"` : "hidden"} /></div>`;
         _dlcTracks.add(track);                          // sigue siendo DLC aunque se vacíen nombre y portada
@@ -1522,7 +1525,6 @@
     return `
       <div class="cover-box">
         <div class="cover-holder">${coverHtml(item)}</div>
-        ${item.cover ? `<a class="cover-link" target="_blank" rel="noopener" href="${escapeHtml(item.cover)}">abrir cover ↗</a>` : `<span class="cover-link" style="color:var(--muted)">sin cover</span>`}
       </div>
       <div class="meta">
         <div class="titleline">
@@ -1533,7 +1535,7 @@
         </div>
         <div class="meta-fields">
           <label><span>Juego</span><input class="game-input" data-field="game" value="${escapeHtml(item.game)}" /></label>
-          <label><span>Cover URL</span><input class="field-cover" data-field="cover" value="${escapeHtml(item.cover)}" placeholder="https://..." /></label>
+          <label><span>Cover URL</span><div class="url-wrap"><input class="field-cover" data-field="cover" value="${escapeHtml(item.cover)}" placeholder="https://..." />${urlLinkHtml(item.cover, 'data-coverlink', 'abrir cover')}</div></label>
           <button class="small" data-action="reloadCover">↺ Cover</button>
           <label><span>Año</span><input class="year-input" data-field="year" list="yearOptions" inputmode="numeric" maxlength="4" autocomplete="off" value="${escapeHtml(item.year || '')}" /></label>
           <label><span>Pop</span><input type="number" min="1" max="6" step="1" data-field="pop" value="${escapeHtml(item.pop)}" /></label>
@@ -1657,20 +1659,7 @@
         if (loadBtn) { loadBtn.textContent = "▶ Cargar"; loadBtn.disabled = false; }
         const noteEl = row.querySelector(`[data-linknote="${trackIdx}"]`);
         if (noteEl) noteEl.outerHTML = linkNoteHtml(track.mp3Url, trackIdx);
-        const mp3LinkEl = row.querySelector(`[data-mp3link="${trackIdx}"]`);
-        if (mp3LinkEl) {
-          const newA = document.createElement('a');
-          newA.className = 'mp3-link';
-          newA.dataset.mp3link = String(trackIdx);
-          if (track.mp3Url) {
-            newA.href = track.mp3Url;
-            newA.target = '_blank';
-            newA.rel = 'noopener';
-            newA.title = 'abrir MP3';
-          }
-          newA.textContent = '↗';
-          mp3LinkEl.replaceWith(newA);
-        }
+        setUrlLink(row.querySelector(`[data-mp3link="${trackIdx}"]`), track.mp3Url, 'abrir MP3');
         _delFromIdx(_audioIdx, oldAudioUrl, index);
         _addToIdx(_audioIdx, track.mp3Url, index);
         revalidateByIndices(new Set([...oldAudioRows, ...(_audioIdx.get(track.mp3Url) || []), index]), 'audio');
@@ -1691,6 +1680,7 @@
         track.dlc_cover = value;
         const img = row.querySelector(`[data-dlcimg="${trackIdx}"]`);
         if (img) { img.hidden = !value; if (value) img.src = value; else img.removeAttribute("src"); }
+        setUrlLink(row.querySelector(`[data-dlclink="${trackIdx}"]`), value, 'abrir portada');
       }
     } else {
       if (field === "tags") {
@@ -1796,19 +1786,8 @@
   function reloadRowCover(row) {
     const index = Number(row.dataset.index);
     const holder = row.querySelector(".cover-holder");
-    const link = row.querySelector(".cover-link");
     if (holder) holder.innerHTML = coverHtml(db[index]);
-    if (link) {
-      if (db[index].cover) {
-        link.textContent = "abrir cover ↗";
-        link.href = db[index].cover;
-        link.style.color = "";
-      } else {
-        link.textContent = "sin cover";
-        link.removeAttribute("href");
-        link.style.color = "var(--muted)";
-      }
-    }
+    setUrlLink(row.querySelector("[data-coverlink]"), db[index].cover, 'abrir cover');
   }
 
   list.addEventListener("change", (e) => {
@@ -1827,7 +1806,7 @@
       if (cell.classList.contains("open")) cell.querySelector("input").focus();
       return;
     }
-    const cover = e.target.closest("img.cover-preview");
+    const cover = e.target.closest("img.cover-preview, .dlc-cover img");
     if (cover) {
       $("lightboxImg").src = cover.src;
       $("lightbox").style.display = "flex";
