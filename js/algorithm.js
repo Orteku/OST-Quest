@@ -71,6 +71,29 @@ function weightedPickN(candidates, answer, answerEffTags, weights, rng, count, a
   return result;
 }
 
+// Pista que le toca a un señuelo: al azar entre las que más tags de pista comparten con la que suena
+// (si suena una con letra, una con letra; sin coincidencias, cualquiera). Decide su portada si es de un
+// DLC y lo que suena en su modal. Al elegirse igual que la de la respuesta, ver un DLC no da pistas.
+// allowed: índices permitidos en un especial (opcional)
+function pickDecoyTrack(decoy, answerTrack, rng, allowed = null) {
+  const idxs   = allowed && allowed.length ? allowed : decoy.tracks.map((_, i) => i);
+  const wanted = answerTrack?.tags || [];
+  const shared = i => (decoy.tracks[i].tags || []).filter(tag => wanted.includes(tag)).length;
+  const best   = Math.max(...idxs.map(shared));
+  const pool   = idxs.filter(i => shared(i) === best);
+  return pool[Math.floor(rng() * pool.length)];
+}
+
+// { id: índice de pista } de los señuelos; los que no salen usan la primera, para no engordar games.json
+function pickDecoyTracks(decoys, answerTrack, rng, trackIndexes = null) {
+  const res = {};
+  for (const d of decoys) {
+    const i = pickDecoyTrack(d, answerTrack, rng, trackIndexes ? trackIndexes(d) : null);
+    if (i) res[d.id] = i;
+  }
+  return res;
+}
+
 // ── Generación de la quest de un día (la usa update.js para games.json) ──────────
 // Determinista: la misma fecha, base de datos y pool dan siempre la misma quest.
 
@@ -102,12 +125,13 @@ function seededShuffle(arr, rng) {
   return a;
 }
 
-// Tres grupos { answerId, coverIds, trackIndex } elegidos de `pool` (toda la base o la de un especial).
+// Tres grupos { answerId, coverIds, trackIndex, decoyTracks? } elegidos de `pool` (toda la base o la de un especial).
 // trackIndexes(game) opcional: índices de las pistas que pueden sonar (en especiales que solo
 // incluyen algunas pistas de un juego, p. ej. por compositor); sin él, cualquiera.
 function generateGameForDate(dateStr, pool, trackIndexes = null) {
   const seed = dateToSeed(dateStr);
   const rng  = seededRng(seed);
+  const decoyRng = seededRng(dateToSeed(dateStr + '#decoys'));  // aparte, para no alterar los grupos
   const used = new Set();
   const groups = [];
   const shuffled = seededShuffle(pool, rng);
@@ -141,10 +165,12 @@ function generateGameForDate(dateStr, pool, trackIndexes = null) {
     }
 
     distractors.forEach(d => used.add(d.id));
+    const decoyTracks = pickDecoyTracks(distractors, answer.tracks[trackIndex], decoyRng, trackIndexes);
     groups.push({
       answerId: answer.id,
       coverIds: seededShuffle([answer, ...distractors], rng).map(g => g.id),
       trackIndex,
+      ...(Object.keys(decoyTracks).length && { decoyTracks }),
     });
   }
 

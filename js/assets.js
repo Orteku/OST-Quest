@@ -1,13 +1,22 @@
 // OST Quest - Asset loader
 
 async function getGameAssets(gameEntry, trackIndex) {
-  const track = gameEntry.tracks[trackIndex !== undefined ? trackIndex : 0];
+  // Si la pista ya no existe (borrada después de generar la quest), la primera
+  const track = gameEntry.tracks[trackIndex || 0] || gameEntry.tracks[0];
   return {
-    cover:        gameEntry.cover || null,
+    dlc:          track.dlc       || null,   // canción de un DLC: su nombre sale en los modales
+    dlcCover:     track.dlc_cover || null,   // y su portada sustituye a la del juego
     audioUrl:     track.mp3Url || track.url || null,
     title:        track.title        || null,
     startSeconds: track.startSeconds || 0,
   };
+}
+
+// Assets de las cuatro portadas de un grupo, cada una con la pista que le toca
+function getGroupAssets(g) {
+  return Promise.all(g.covers.map(cv =>
+    getGameAssets(cv, cv.id === g.answer.id ? g.trackIndex : g.decoyTracks?.[cv.id])
+  ));
 }
 
 // ─── Fragmentos de la quest del día ──────────────────────────────────────────

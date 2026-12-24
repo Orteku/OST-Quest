@@ -134,7 +134,7 @@ function prewarmDirectAudio(url, _attempt = 0) {
   }, { once: true });
 }
 
-function _playDirectAudio(url, startSeconds, onEnd, onWaiting, onPlaying, onError) {
+function _playDirectAudio(url, startSeconds, onEnd, onWaiting, onPlaying, onError, previewMs = PREVIEW_MS) {
   _audioStartSeconds = startSeconds || 0;
   _audioOnEnd = null;
   if (_audioEl) _audioEl.pause();
@@ -188,7 +188,7 @@ function _playDirectAudio(url, startSeconds, onEnd, onWaiting, onPlaying, onErro
   // Si el buffer no está listo para reproducir, señalizar carga inmediatamente
   // sin esperar al evento 'waiting' (que puede tardar o no dispararse al inicio)
   if (onWaiting && _audioEl.readyState < 3) onWaiting();
-  _startPreview(onEnd);
+  _startPreview(onEnd, previewMs - FADE_MS);
 }
 
 function _stopDirectAudio() {
@@ -199,6 +199,7 @@ function _stopDirectAudio() {
 
 // ─── API ─────────────────────────────────────────────────────────────────────
 
+// asset.previewMs (opcional): cuánto suena, si no son los 30 s de siempre
 function playTrack(asset, onEnd, onWaiting, onPlaying, onError) {
   if (asset.audioUrl) {
     // Si falla el fragmento del worker, se reintenta sin avisar con la canción original
@@ -206,7 +207,7 @@ function playTrack(asset, onEnd, onWaiting, onPlaying, onError) {
       if (useClipFallback(asset)) playTrack(asset, onEnd, onWaiting, onPlaying, onError);
       else if (onError) onError();
     };
-    _playDirectAudio(asset.audioUrl, asset.startSeconds || 0, onEnd, onWaiting, onPlaying, onErr);
+    _playDirectAudio(asset.audioUrl, asset.startSeconds || 0, onEnd, onWaiting, onPlaying, onErr, asset.previewMs);
   }
 }
 

@@ -148,7 +148,7 @@
   "endless_title": "Endless mode",
   "endless_page_title": "Endless mode — Oesti Quest",
   "endless_only_gm": "Endless mode is being tested and isn't available yet.",
-  "endless_intro": "<li>One song after another until you run out of your <strong>3 lives</strong>.</li><li>The <strong>style bar</strong> drops from the moment the song starts, even if you stop it. The faster you get it right, the more it rises.</li><li>Your style rank <strong>multiplies your points</strong>, from ×1 (D) to ×2 (SSS). A miss costs two ranks.</li><li>Every <strong>15 hits in a row</strong> you find a chest with a <strong>shield</strong>, which absorbs one miss.</li>",
+  "endless_intro": "<li>One song after another until you run out of your <strong>3 lives</strong>.</li><li>The <strong>style bar</strong> drops from the moment the song starts, even if you stop it. The faster you get it right, the more it rises.</li><li>Your style rank <strong>multiplies your points</strong>, from ×1 (D) to ×2 (SSS). A miss costs two ranks.</li><li>Every <strong>10 hits in a row</strong> you find a chest with a <strong>shield</strong>, which absorbs one miss.</li>",
   "endless_keys": "Keyboard: 1-4 pick · Space stop or play · Enter next",
   "endless_start": "Start run",
   "endless_again": "New run",

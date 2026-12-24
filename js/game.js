@@ -51,9 +51,7 @@ async function initGame(dateStr, archiveMode) {
   }
 
   await Promise.all(currentGroups.map(async (g) => {
-    g.assets = await Promise.all(g.covers.map(cv =>
-      getGameAssets(cv, cv.id === g.answer.id ? (g.trackIndex || 0) : 0)
-    ));
+    g.assets = await getGroupAssets(g);
   }));
   // Quest del día: los fragmentos preparados por el worker (el Quest Log usa las canciones originales)
   if (!archiveMode) await applyDailyClips(dateStr, currentGroups);
@@ -165,7 +163,7 @@ function renderColumn(gi, wrapper) {
     const nameLen  = lcv.game.length;
     const labelFs  = nameLen > 24 ? '11px' : '13px';
     item.innerHTML = `
-      <img src="${lcv.cover || fallback}" alt="${lcv.game}" loading="lazy"
+      <img src="${asset.dlcCover || lcv.cover || fallback}" alt="${lcv.game}" loading="lazy"
            onerror="this.onerror=null;this.src='${fallback}'">
       <span class="cover-item__label" style="font-size:${labelFs}">${lcv.game}</span>`;
 
@@ -420,6 +418,11 @@ function _initModalAudioPlayer(startSeconds = 0) {
   time.textContent = `${_fmtTime(0)} / ${_fmtTime(MODAL_PREVIEW_SECS)}`;
 }
 
+// Nombre del DLC bajo el del juego, solo en los modales (en las portadas serían nombres larguísimos)
+function _dlcHTML(asset) {
+  return asset.dlc ? `<p class="modal__dlc">DLC: ${_esc(asset.dlc)}</p>` : '';
+}
+
 function openGuessModal(gi, cv, ci) {
   _pickedAt[gi] = performance.now();
   const asset    = currentGroups[gi].assets[ci];
@@ -428,11 +431,11 @@ function openGuessModal(gi, cv, ci) {
 
   document.getElementById('modal-inner').innerHTML = `
     <div class="modal__cover-wrap">
-      <img src="${lcv.cover || fallback}" alt="${lcv.game}"
+      <img src="${asset.dlcCover || lcv.cover || fallback}" alt="${lcv.game}"
            onerror="this.onerror=null;this.src='${fallback}'">
     </div>
     <div class="modal__body">
-      <h2 class="modal__game-name">${lcv.game}${cv.year ? `<span class="modal__game-year">${cv.year}</span>` : ''}</h2>
+      <h2 class="modal__game-name">${lcv.game}${cv.year ? `<span class="modal__game-year">${cv.year}</span>` : ''}</h2>${_dlcHTML(asset)}
       <button class="btn btn--guess" id="confirm-btn">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" width="18" height="18">
           <polyline points="20 6 9 17 4 12"/>
@@ -606,11 +609,11 @@ function openInfoModal(cv, asset, gi) {
   document.getElementById('modal-inner').innerHTML = `
     <button class="modal__close-x" id="info-close">&times;</button>
     <div class="modal__cover-wrap">
-      <img src="${lcv.cover || fallback}" alt="${lcv.game}"
+      <img src="${asset.dlcCover || lcv.cover || fallback}" alt="${lcv.game}"
            onerror="this.onerror=null;this.src='${fallback}'">
     </div>
     <div class="modal__body">
-      <h2 class="modal__game-name">${lcv.game}${cv.year ? `<span class="modal__game-year">${cv.year}</span>` : ''}</h2>
+      <h2 class="modal__game-name">${lcv.game}${cv.year ? `<span class="modal__game-year">${cv.year}</span>` : ''}</h2>${_dlcHTML(asset)}
       ${playerHtml}
     </div>`;
 
@@ -656,11 +659,11 @@ function openResultModal(gi, pickedCv, isCorrect) {
   document.getElementById('modal-inner').innerHTML = `
     <button class="modal__close-x" id="result-close">&times;</button>
     <div class="modal__cover-wrap">
-      <img src="${ans.cover || fallback}" alt="${ans.game}"
+      <img src="${ansAsset.dlcCover || ans.cover || fallback}" alt="${ans.game}"
            onerror="this.onerror=null;this.src='${fallback}'">
     </div>
     <div class="modal__body">
-      <h2 class="modal__game-name">${ans.game}${g.answer.year ? `<span class="modal__game-year">${g.answer.year}</span>` : ''}</h2>
+      <h2 class="modal__game-name">${ans.game}${g.answer.year ? `<span class="modal__game-year">${g.answer.year}</span>` : ''}</h2>${_dlcHTML(ansAsset)}
       <button class="btn ${btnClass}" disabled>${btnText}</button>
       <p class="modal__result-text">${msg}</p>
       <div class="modal__result-info">
@@ -1181,7 +1184,8 @@ function openGmPanel() {
         }
       }
 
-      groups.push({ answer, covers, trackIndex: trackIdx });
+      const decoyTracks = pickDecoyTracks(decoys, answer.tracks[trackIdx], Math.random, _gmSpecial ? g => getSpecialTrackIndexes(_gmSpecial, g) : null);
+      groups.push({ answer, covers, trackIndex: trackIdx, decoyTracks });
     }
 
     panel.style.display = 'none';
@@ -1206,9 +1210,7 @@ async function initGmGame(gmGroups) {
   ];
 
   await Promise.all(currentGroups.map(async (g) => {
-    g.assets = await Promise.all(g.covers.map(cv =>
-      getGameAssets(cv, cv.id === g.answer.id ? (g.trackIndex || 0) : 0)
-    ));
+    g.assets = await getGroupAssets(g);
   }));
 
   showLoadingScreen(false);

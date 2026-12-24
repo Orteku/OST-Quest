@@ -52,7 +52,7 @@ function reconstructFromIds(stored) {
     const answer = byId[group.answerId];
     const covers = group.coverIds.map(id => byId[id]).filter(Boolean);
     if (!answer || covers.length < 4) return null;
-    return { answer, covers, trackIndex: group.trackIndex || 0 };
+    return { answer, covers, trackIndex: group.trackIndex || 0, decoyTracks: group.decoyTracks || {} };
   }).filter(Boolean);
 }
 

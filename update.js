@@ -185,7 +185,7 @@ const stEntries = stSorted.map(game => {
   const year  = game.year ? `<span class="st-year">${game.year}</span>` : '';
   const tracks = game.tracks.map(tr => {
     const artist = tr.artist ? `<span class="st-track__artist">${escHtml(tr.artist)}</span>` : '';
-    return `<li class="st-track"><span class="st-track__title">${escHtml(tr.title || '—')}</span>${artist}</li>`;
+    return `<li class="st-track"><span class="st-track__title">${escHtml(tr.title || '—')}</span>${tr.dlc ? ` <span class="st-track__dlc">(${escHtml(tr.dlc)})</span>` : ''}${artist}</li>`;
   }).join('');
   return `<div class="st-entry"><h2 class="st-game">${escHtml(lg.game)}${year}</h2><ul class="st-tracks">${tracks}</ul></div>`;
 }).join('\n');

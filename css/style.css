@@ -588,6 +588,11 @@ body.theme--light .col__eq i { background: #4a6c10; }
   line-height: 1.1;
 }
 
+/* DLC al que pertenece la canción, bajo el nombre del juego */
+.modal__game-name:has(+ .modal__dlc) { margin-bottom: 2px; }
+.modal__dlc { font-size: 14px; color: #a0a0aa; margin-bottom: 12px; }
+body.theme--light .modal__dlc { color: #5a5868; }
+
 /* Buttons */
 .btn {
   width: 100%;
@@ -2974,6 +2979,7 @@ body.theme--light .ranking-page .rank-content { background: #eae8e2; }
 }
 .st-track::before { content: "· "; color: #3a3a44; }
 .st-track__title { color: #9898a8; }
+.st-track__dlc { color: #7a7a88; font-size: 11px; }
 .st-track__artist { color: #555960; font-size: 11px; }
 .st-track__artist::before { content: " — "; }
 

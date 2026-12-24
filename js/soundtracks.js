@@ -20,7 +20,7 @@ function renderSoundtracks() {
     const lg = localizeGame(game);
     const tracksHtml = game.tracks.map(tr => `
       <li class="st-track">
-        <span class="st-track__title">${tr.title || '—'}</span>
+        <span class="st-track__title">${tr.title || '—'}</span>${tr.dlc ? ` <span class="st-track__dlc">(${tr.dlc})</span>` : ''}
         ${tr.artist ? `<span class="st-track__artist">${tr.artist}</span>` : ''}
       </li>`).join('');
 

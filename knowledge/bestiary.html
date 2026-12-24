@@ -387,6 +387,10 @@
     .track-header > label:first-child { flex: 1; min-width: 0; }
     .tags-row { display: flex; flex-direction: column; gap: 5px; margin-top: 4px; }
     .track-block .tags-row { margin-top: 0; }
+    .dlc-row img { width: 30px; height: 40px; object-fit: cover; border-radius: 4px; flex-shrink: 0; }
+    .dlc-row img[hidden] { display: none; }
+    .dlc-add { align-self: flex-start; opacity: 0.6; }
+    .dlc-add:hover { opacity: 1; }
     .tags-input { width: 100%; }
     .tag-suggestions { display: flex; flex-wrap: wrap; gap: 4px; min-height: 4px; }
     /* Tags como pilotos: hueco con un led que se enciende (no son botones, no tienen canto) */
@@ -1145,6 +1149,8 @@
     return url.replace('archive.org/details/', 'archive.org/download/');
   }
 
+  let _dlcOpenTrack = null;  // pista con los campos de DLC abiertos y aún vacíos
+
   function tracksSectionHtml(tracks) {
     const rows = tracks.map((track, ti) => {
       const srcVal   = escapeHtml(track.mp3Url || '');
@@ -1167,7 +1173,12 @@
           <label><input class="tags-input" data-field="trackTags" data-track="${ti}" value="${escapeHtml((track.tags || []).join(', '))}" placeholder="tags..." /></label>
           <div class="tag-suggestions">${trackTagSuggestionsHtml(track.tags || [])}</div>
         </div>`;
-      return `<div class="track-block${isFirst ? '' : ' track-block--extra'}">${removeBtn}${titleLabel}${srcRow}${linkNoteHtml(track.mp3Url, ti)}${trackTagsRow}</div>`;
+      const dlcRow = track.dlc || track.dlc_cover || track === _dlcOpenTrack ? `<div class="track-header dlc-row">
+          <label style="flex:1;min-width:0"><span>DLC</span><input data-field="dlc" data-track="${ti}" placeholder="Nombre del DLC" value="${escapeHtml(track.dlc || "")}" /></label>
+          <label style="flex:2;min-width:0"><span>Portada del DLC</span><input data-field="dlc_cover" data-track="${ti}" placeholder="https://..." value="${escapeHtml(track.dlc_cover || "")}" /></label>
+          <img data-dlcimg="${ti}" alt="" ${track.dlc_cover ? `src="${escapeHtml(track.dlc_cover)}"` : "hidden"} />
+        </div>` : `<button type="button" class="small dlc-add" data-action="addDlc" data-track="${ti}" title="La canción es de un DLC">+ DLC</button>`;
+      return `<div class="track-block${isFirst ? '' : ' track-block--extra'}">${removeBtn}${titleLabel}${srcRow}${linkNoteHtml(track.mp3Url, ti)}${trackTagsRow}${dlcRow}</div>`;
     }).join("");
     return rows + `<button class="small" data-action="addTrack" style="margin-top:6px">+</button>`;
   }
@@ -1226,6 +1237,8 @@
       mp3Url:       String(t.mp3Url ?? t.url ?? "").trim(),
       startSeconds: Math.max(0, Number(t.startSeconds) || 0),
       tags:         Array.isArray(t.tags) ? t.tags.map(String).filter(Boolean) : [],
+      dlc:          String(t.dlc ?? "").trim(),
+      dlc_cover:    cleanUrl(t.dlc_cover),
     });
     if (Array.isArray(x.tracks) && x.tracks.length > 0) return x.tracks.map(norm);
     return [norm(x)];
@@ -1521,10 +1534,10 @@
   // Textos en minúsculas por los que filtra el buscador, uno por cada opción de "searchField"
   function searchTexts(item) {
     return {
-      all:    `${item.game} ${item.franchise || ""} ${item.developer || ""} ${item.tracks.map(t => `${t.title} ${t.mp3Url} ${t.artist} ${(t.tags||[]).join(" ")}`).join(" ")} ${item.cover} ${item.year} ${item.pop} ${(item.tags||[]).join(" ")}`.toLowerCase(),
+      all:    `${item.game} ${item.franchise || ""} ${item.developer || ""} ${item.tracks.map(t => `${t.title} ${t.dlc || ""} ${t.mp3Url} ${t.artist} ${(t.tags||[]).join(" ")}`).join(" ")} ${item.cover} ${item.year} ${item.pop} ${(item.tags||[]).join(" ")}`.toLowerCase(),
       game:   item.game.toLowerCase(),
       franchise: String(item.franchise || "").toLowerCase(),
-      tracks: item.tracks.map(t => `${t.title} ${t.artist}`).join(" ").toLowerCase(),
+      tracks: item.tracks.map(t => `${t.title} ${t.dlc || ""} ${t.artist}`).join(" ").toLowerCase(),
       tags:   `${(item.tags||[]).join(" ")} ${item.tracks.map(t => (t.tags||[]).join(" ")).join(" ")}`.toLowerCase(),
       year:   String(item.year),
       url:    item.tracks.map(t => t.mp3Url).join(" ").toLowerCase(),
@@ -1607,7 +1620,7 @@
     const trackIdx = input.dataset.track !== undefined ? Number(input.dataset.track) : null;
     let value = input.value;
     // Textos sin espacios al principio ni al final (al cargar ya se recortan: si no, el archivo no cuadraría)
-    if (["title", "artist", "game", "developer", "franchise"].includes(field) && value !== value.trim()) {
+    if (["title", "artist", "game", "developer", "franchise", "dlc", "dlc_cover"].includes(field) && value !== value.trim()) {
       value = value.trim();
       input.value = value;
     }
@@ -1651,6 +1664,12 @@
         if (trackIdx > 0) input.classList.toggle('field-warn', !value.trim());
       } else if (field === "artist") {
         track.artist = value;
+      } else if (field === "dlc") {
+        track.dlc = value;
+      } else if (field === "dlc_cover") {
+        track.dlc_cover = value;
+        const img = row.querySelector(`[data-dlcimg="${trackIdx}"]`);
+        if (img) { img.hidden = !value; if (value) img.src = value; else img.removeAttribute("src"); }
       }
     } else {
       if (field === "tags") {
@@ -1857,9 +1876,14 @@
     } else if (action === "reloadCover") {
       reloadRowCover(row);
     } else if (action === "addTrack") {
-      db[index].tracks.push({ title: "", artist: "", mp3Url: "", startSeconds: 0, tags: [] });
+      db[index].tracks.push({ title: "", artist: "", mp3Url: "", startSeconds: 0, tags: [], dlc: "", dlc_cover: "" });
       setDirty(true);
       row.querySelector(".tracks-section").innerHTML = tracksSectionHtml(db[index].tracks);
+    } else if (action === "addDlc") {
+      const ti = Number(btn.dataset.track);
+      _dlcOpenTrack = db[index].tracks[ti];
+      row.querySelector(".tracks-section").innerHTML = tracksSectionHtml(db[index].tracks);
+      row.querySelector(`input[data-field="dlc"][data-track="${ti}"]`)?.focus();
     } else if (action === "removeTrack") {
       const ti = Number(btn.dataset.track);
       if (db[index].tracks.length > 1) {
@@ -2338,7 +2362,7 @@
 
     const tags = $("newTags").value.split(',').map(t => t.trim()).filter(Boolean);
     const trackTags = [...$("newTrackTagSuggestions").querySelectorAll('.tag-chip.active')].map(c => c.dataset.tag);
-    const track = { title, artist, mp3Url: normalizeAudioUrl(sourceVal), startSeconds, tags: trackTags };
+    const track = { title, artist, mp3Url: normalizeAudioUrl(sourceVal), startSeconds, tags: trackTags, dlc: "", dlc_cover: "" };
 
     const developer = $("newDeveloper").value.trim();
     const franchise = $("newFranchise").value.trim();
@@ -2388,6 +2412,8 @@
         if (t.artist) p.push(`artist: "${jsString(t.artist)}"`);
         if (t.mp3Url) { p.push(`mp3Url: "${jsString(t.mp3Url)}"`); if (t.startSeconds > 0) p.push(`startSeconds: ${Number(t.startSeconds)}`); }
         if (t.tags?.length) p.push(`tags: [${t.tags.map(tg => `'${jsString(tg)}'`).join(', ')}]`);
+        if (t.dlc)       p.push(`dlc: "${jsString(t.dlc)}"`);
+        if (t.dlc_cover) p.push(`dlc_cover: "${jsString(t.dlc_cover)}"`);
         if (p.length === 0) p.push(`mp3Url: ""`);
         return `{ ${p.join(", ")} }`;
       }).join(", ");

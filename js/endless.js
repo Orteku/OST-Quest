@@ -7,8 +7,10 @@
 
 const EL = {
   lives: 3,
+  skipIntro: 10,        // segundos que se adelanta la canción respecto a la quest: aquí se va con prisa
+  minListen: 15,        // … salvo que quedara menos que esto por sonar
   points: 100,          // por acierto, antes del multiplicador
-  chestEvery: 15,       // aciertos seguidos
+  chestEvery: 10,       // aciertos seguidos
   chestPoints: 300,     // si ya se tiene escudo
   missRanks: 2,         // rangos que baja un fallo
   shieldRanks: 1,       // … si lo absorbe el escudo
@@ -93,7 +95,11 @@ function pickCovers({ game, trackIndex }, round) {
   const weights = round > EL.easyUntil && Math.random() < 1 / 3 ? WEIGHTS.strict : WEIGHTS.normal;
   const near    = GAME_DB.filter(g => g.id !== game.id && Math.abs(g.pop - game.pop) <= 1);
   const decoys  = weightedPickN(near, game, tags, weights, Math.random, 3);
-  return seededShuffle([game, ...decoys], Math.random);
+  const picked  = pickDecoyTracks(decoys, game.tracks[trackIndex], Math.random);
+  // Portada que se ve: la del DLC si la pista que le ha tocado a ese juego es de uno
+  const image   = g => g.tracks[g === game ? trackIndex : picked[g.id] || 0].dlc_cover || localizeGame(g).cover || '';
+  const covers  = seededShuffle([game, ...decoys], Math.random);
+  return { covers, images: covers.map(image) };
 }
 
 // ─── Preparación de rondas ────────────────────────────────────────────────────
@@ -105,7 +111,23 @@ async function fetchSong(song, signal) {
   });
   if (!res.ok) throw Object.assign(new Error('HTTP ' + res.status), { fatal: res.status === 401 || res.status === 403 });
   const offset = Number(res.headers.get('X-Clip-Offset')) || 0;
-  return { url: URL.createObjectURL(await res.blob()), offset };
+  const url  = URL.createObjectURL(await res.blob());
+  const left = await audioDuration(url) - offset;   // lo que hay desde startSeconds (35 s en los fragmentos cortados)
+  const skip = left >= EL.skipIntro + EL.minListen ? EL.skipIntro : 0;
+  return { url, start: offset + skip, playSecs: left ? Math.min(30, Math.max(5, left - skip)) : 30 };
+}
+
+// Duración en segundos, o NaN si no se sabe (entonces la canción suena desde su startSeconds)
+function audioDuration(url) {
+  return new Promise(resolve => {
+    const el = new Audio();
+    const done = d => { clearTimeout(timer); el.removeAttribute('src'); resolve(Number.isFinite(d) ? d : NaN); };
+    const timer = setTimeout(() => done(NaN), 4000);
+    el.addEventListener('loadedmetadata', () => done(el.duration), { once: true });
+    el.addEventListener('error', () => done(NaN), { once: true });
+    el.preload = 'metadata';
+    el.src = url;
+  });
 }
 
 // Mantiene EL.ahead rondas preparadas. Se juegan en orden, pero si una tarda se pasa a la siguiente que esté lista
@@ -128,9 +150,9 @@ async function prepareRound(r) {
       const clip = await fetchSong(song, r.abort.signal);
       if (r.over) { URL.revokeObjectURL(clip.url); return; }
       r.fails = 0;
-      r.queue.push({ ...song, ...clip, slot: round, covers: pickCovers(song, round) });
+      r.queue.push({ ...song, ...clip, slot: round, ...pickCovers(song, round) });
       r.queue.sort((a, b) => a.slot - b.slot);
-      new Image().src = localizeGame(song.game).cover;
+      r.queue.find(q => q.slot === round).images.forEach(src => { new Image().src = src; });
       return;
     } catch (e) {
       if (r.over) return;
@@ -216,7 +238,7 @@ function nextRound(replace = false) {
 function playCurrent() {
   const r = run, cur = r.cur;
   playTrack(
-    { audioUrl: cur.url, startSeconds: cur.offset },
+    { audioUrl: cur.url, startSeconds: cur.start, previewMs: cur.playSecs * 1000 },
     () => { if (r.cur === cur) { stopTrack(); setPlaying(false); } },
     null,
     () => {
@@ -401,7 +423,7 @@ function renderPlay() {
       cls = isPick && isAnswer ? 'cover-item--correct-pick' : isPick ? 'cover-item--wrong-pick' : isAnswer ? 'cover-item--answer' : 'cover-item--dimmed';
     }
     return `<button type="button" class="cover-item ${cls}" data-i="${i}" ${r.pick ? 'disabled' : ''}>
-      <img src="${_esc(g.cover || '')}" alt=""><span class="cover-item__label" style="font-size:${g.game.length > 24 ? 11 : 13}px">${name}</span></button>`;
+      <img src="${_esc(cur.images[i])}" alt=""><span class="cover-item__label" style="font-size:${g.game.length > 24 ? 11 : 13}px">${name}</span></button>`;
   }).join('') : '';
 
   $root.innerHTML = `
@@ -451,7 +473,7 @@ function renderSongHeader() {
   if (!el || !r?.cur) return;
   const track = r.cur.game.tracks[r.cur.trackIndex];
   const hint  = r.pick
-    ? `<strong>${_esc(localizeGame(r.cur.game).game)}</strong>${track.title ? ` · ${_esc(track.title)}` : ''}`
+    ? `<strong>${_esc(localizeGame(r.cur.game).game)}</strong>${track.title ? ` · ${_esc(track.title)}` : ''}${track.dlc ? ` (DLC: ${_esc(track.dlc)})` : ''}`
     : r.playing ? `<span class="col__hint-guessing">${t('col_guessing')}</span>` : withIcons(t('col_play_hint'));
   el.classList.toggle('col__header--playing', r.playing);
   el.innerHTML = `<button class="play-btn" aria-label="Play / stop"><svg viewBox="0 0 24 24" fill="currentColor">${

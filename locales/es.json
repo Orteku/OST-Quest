@@ -147,7 +147,7 @@
   "endless_title": "Modo infinito",
   "endless_page_title": "Modo infinito — Oesti Quest",
   "endless_only_gm": "El modo infinito está en pruebas y todavía no está disponible.",
-  "endless_intro": "<li>Una canción tras otra hasta quedarte sin las <strong>3 vidas</strong>.</li><li>La <strong>barra de estilo</strong> baja desde que empieza a sonar la canción, aunque la pares. Cuanto antes aciertes, más sube.</li><li>El rango de estilo <strong>multiplica los puntos</strong>, de ×1 (D) a ×2 (SSS). Un fallo baja dos rangos.</li><li>Cada <strong>15 aciertos seguidos</strong> encuentras un cofre con un <strong>escudo</strong>, que absorbe un fallo.</li>",
+  "endless_intro": "<li>Una canción tras otra hasta quedarte sin las <strong>3 vidas</strong>.</li><li>La <strong>barra de estilo</strong> baja desde que empieza a sonar la canción, aunque la pares. Cuanto antes aciertes, más sube.</li><li>El rango de estilo <strong>multiplica los puntos</strong>, de ×1 (D) a ×2 (SSS). Un fallo baja dos rangos.</li><li>Cada <strong>10 aciertos seguidos</strong> encuentras un cofre con un <strong>escudo</strong>, que absorbe un fallo.</li>",
   "endless_keys": "Teclado: 1-4 elegir · Espacio parar o reproducir · Intro siguiente",
   "endless_start": "Empezar run",
   "endless_again": "Otra run",

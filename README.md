@@ -90,7 +90,7 @@ Google, Discord y Twitch, y `RESEND_API_KEY`. Ver `auth/.dev.vars.example`.
 ## Cómo funciona
 
 ### Juego diario
-`games.json` guarda para cada día solo IDs (`answerId`, `coverIds[]`, `trackIndex`); el navegador reconstruye la quest
+`games.json` guarda para cada día solo IDs (`answerId`, `coverIds[]`, `trackIndex` y, si no es la primera, la pista de cada señuelo en `decoyTracks`); el navegador reconstruye la quest
 desde `GAME_DB`. El día de juego cambia a las 03:00 UTC (`getGameDay()` en el cliente, `_isOnTime` / `gameDay()` en el worker); si la
 página está abierta en ese momento, se recarga sola con la quest nueva. El resultado se guarda en cuanto se responde la
 tercera columna. El navegador no genera quests: si `games.json` no carga, avisa del error.

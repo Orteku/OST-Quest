@@ -81,11 +81,11 @@ export async function prepareClips(env, db) {
   if (!res.ok) throw new Error('games.json ' + res.status);
   const games = await res.json();
 
-  // Pistas que pueden sonar cada día: la de la respuesta y la primera de cada portada (la del modal)
+  // Pistas que pueden sonar cada día: la de la respuesta y la que le toca a cada señuelo (la del modal)
   const wanted = [];
   for (const date of dates) {
     for (const g of games[date] || []) {
-      for (const id of g.coverIds) wanted.push({ date, id, ti: id === g.answerId ? (g.trackIndex || 0) : 0 });
+      for (const id of g.coverIds) wanted.push({ date, id, ti: (id === g.answerId ? g.trackIndex : g.decoyTracks?.[id]) || 0 });
     }
   }
   if (!wanted.length) return;
@@ -102,7 +102,7 @@ export async function prepareClips(env, db) {
   const pending = [];
   const seen = new Set();
   for (const w of wanted) {
-    const tr = tracks.get(w.id)?.[w.ti];
+    const tr = tracks.get(w.id)?.[w.ti] || tracks.get(w.id)?.[0];
     if (!tr?.mp3Url || !isCacheable(tr.mp3Url)) continue;
     const start = Number(tr.startSeconds) || 0;
     const hash  = clipKey(tr.mp3Url, start);
