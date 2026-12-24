@@ -1095,8 +1095,9 @@ function openGmPanel() {
       _gmStyle(ansEl);
       const game = byId[parseInt(ansEl.value)];
       if (game && game.tracks.length > 1) {
+        let num = 0;  // las canciones de DLC llevan "DLC" en vez de número y no cuentan
         trackEl.innerHTML = game.tracks.map((tr, i) =>
-          `<option value="${i}">${i + 1}. ${tr.title || t('gm_track') + ' ' + (i + 1)}</option>`
+          `<option value="${i}">${tr.dlc ? 'DLC' : ++num}. ${tr.title || t('gm_track') + ' ' + (i + 1)}</option>`
         ).join('');
         trackCbEl.checked = false;
         trackEl.style.display = 'none';
