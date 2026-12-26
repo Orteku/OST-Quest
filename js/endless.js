@@ -11,7 +11,11 @@ const EL = {
   minListen: 15,        // … salvo que quedara menos que esto por sonar
   points: 100,          // por acierto, antes del multiplicador
   chestEvery: 10,       // aciertos seguidos
-  chestPoints: 300,     // si ya se tiene escudo
+  chestPoints: 300,     // lo que se ofrece en lugar del escudo si ya se tiene
+  // Espada: dura hasta el siguiente cofre y se pierde al fallar
+  swordGain: 1.5,       // por cuánto multiplica el estilo ganado
+  swordDecay: 0.7,      // … y la velocidad a la que baja la barra
+  choiceGuard: 500,     // ms sin aceptar la elección, para que un doble toque al responder no elija solo
   missRanks: 2,         // rangos que baja un fallo
   shieldRanks: 1,       // … si lo absorbe el escudo
   // Lo que sube la barra al acertar (100 = un rango): gainMax al instante y gainSlope menos por segundo
@@ -27,7 +31,7 @@ const EL = {
   // tampoco hay grupos en modo estricto (señuelos muy parecidos)
   easy: [{ until: 1, pop: 6 }, { until: 3, pop: 5 }, { until: 6, pop: 4 }, { until: 10, pop: 3 }],
   easyUntil: 6,
-  nextOk: 2500, nextFail: 4500,   // ms hasta la siguiente ronda
+  nextOk: 2500, nextFail: 4500, nextChest: 1500,   // ms hasta la siguiente ronda
 };
 
 // decay: lo que baja la barra por segundo en ese rango
@@ -188,8 +192,8 @@ function startRun() {
   run = {
     queue: [], loading: 0, prepared: 0, fails: 0, swapped: 0, used: new Set(), tried: new Set(), abort: new AbortController(),
     startedAt: Date.now(), broken: false, waiting: false, over: false,
-    round: 0, lives: EL.lives, shield: false, streak: 0, style: 0, points: 0,
-    hits: 0, bestStreak: 0, maxRank: 0, multSum: 0, times: [], chests: 0,
+    round: 0, lives: EL.lives, shield: false, sword: false, streak: 0, style: 0, points: 0,
+    hits: 0, bestStreak: 0, maxRank: 0, multSum: 0, times: [], chests: 0, chosen: { sword: 0, shield: 0, points: 0 }, chestAt: 0,
     cur: null, result: null, playing: false, heardAt: 0, tickAt: 0, pick: null, paused: false, nextTimer: null,
   };
   view = 'preparing';
@@ -270,7 +274,7 @@ function applyDecay(r) {
   r.tickAt = now;
   while (dt > 0 && r.style > 0) {
     const step = Math.min(dt, 0.1);
-    r.style = Math.max(0, r.style - EL_RANKS[rankIndex(r.style)].decay * step);
+    r.style = Math.max(0, r.style - EL_RANKS[rankIndex(r.style)].decay * (r.sword ? EL.swordDecay : 1) * step);
     dt -= step;
   }
 }
@@ -295,7 +299,8 @@ function guess(cover) {
     // Cuenta el multiplicador del rango en el momento de responder
     const { mult } = EL_RANKS[rankIndex(r.style)];
     const pts  = Math.round(EL.points * mult);
-    const gain = secs === null ? EL.gainMin : Math.max(EL.gainMin, EL.gainMax - EL.gainSlope * secs);
+    const base = secs === null ? EL.gainMin : Math.max(EL.gainMin, EL.gainMax - EL.gainSlope * secs);
+    const gain = base * (r.sword ? EL.swordGain : 1);
     const before = rankIndex(r.style);
     r.style = Math.min(EL_STYLE_MAX, r.style + gain);
     const after = rankIndex(r.style);
@@ -307,12 +312,13 @@ function guess(cover) {
     r.result = { hit, pts, mult };
     if (r.streak % EL.chestEvery === 0) openChest(r);
   } else {
-    const blockedHit = r.shield;
+    const blockedHit = r.shield, swordLost = r.sword;
     r.streak = 0;
     r.style  = Math.max(0, r.style - 100 * (blockedHit ? EL.shieldRanks : EL.missRanks));
-    if (blockedHit) { r.shield = false; sfx('break'); }
-    else r.lives--;
-    r.result = { hit, blocked: blockedHit };
+    r.shield = r.sword = false;
+    if (!blockedHit) r.lives--;
+    if (blockedHit || swordLost) sfx('break');
+    r.result = { hit, blocked: blockedHit, swordLost };
   }
   render();
   scheduleNext();
@@ -320,25 +326,39 @@ function guess(cover) {
 
 function openChest(r) {
   r.chests++;
-  const hadShield = r.shield;
-  if (hadShield) r.points += EL.chestPoints;
-  r.shield = true;
-  r.result.chest = hadShield ? 'points' : 'shield';
+  r.sword = false;             // la anterior duraba hasta este cofre
+  r.result.chest = 'pending';  // la run espera, sin límite de tiempo, a que se elija
+  r.chestAt = performance.now();
   sfx('chest');
+}
+
+const isChoosing   = r => r?.result?.chest === 'pending';
+const chestOptions = r => ['sword', r.shield ? 'points' : 'shield'];
+
+function chooseChest(option) {
+  const r = run;
+  if (view !== 'play' || !isChoosing(r) || performance.now() - r.chestAt < EL.choiceGuard) return;
+  if (option === 'points') r.points += EL.chestPoints;
+  else r[option] = true;
+  r.chosen[option]++;
+  r.result.chest = option;
+  if (option === 'sword') sfx('sword');
+  render();
+  scheduleNext();
 }
 
 function scheduleNext() {
   const r = run;
   clearTimeout(r.nextTimer);
-  if (r.paused && r.lives > 0) return;
-  const ms = (r.result.hit ? EL.nextOk : EL.nextFail) + (r.result.chest ? 1500 : 0);
+  if (isChoosing(r) || (r.paused && r.lives > 0)) return;
+  const ms = r.result.chest ? EL.nextChest : r.result.hit ? EL.nextOk : EL.nextFail;
   r.nextTimer = setTimeout(advance, ms);
   const btn = document.getElementById('el-next');
   if (btn) { btn.style.setProperty('--next-ms', ms + 'ms'); btn.classList.add('endless__next--auto'); }
 }
 
 function advance() {
-  if (!run?.pick) return;
+  if (!run?.pick || isChoosing(run)) return;
   if (run.lives <= 0) endRun(false);
   else nextRound();
 }
@@ -369,10 +389,14 @@ function sfx(type) {
   if (!gameVolume) return;
   try {
     _sfxCtx ??= new AudioContext();
-    const notes = type === 'chest' ? [[523, 0], [659, .1], [784, .2], [1047, .32]] : [[330, 0], [220, .08], [147, .16]];
+    const notes = {
+      chest: [[523, 0], [659, .1], [784, .2], [1047, .32]],
+      sword: [[1175, 0], [1760, .07]],
+      break: [[330, 0], [220, .08], [147, .16]],
+    }[type];
     for (const [freq, at] of notes) {
       const osc = _sfxCtx.createOscillator(), vol = _sfxCtx.createGain(), when = _sfxCtx.currentTime + at;
-      osc.type = type === 'chest' ? 'triangle' : 'sawtooth';
+      osc.type = type === 'break' ? 'sawtooth' : 'triangle';
       osc.frequency.value = freq;
       vol.gain.setValueAtTime(0.25 * gameVolume / 100, when);
       vol.gain.exponentialRampToValueAtTime(0.001, when + 0.35);
@@ -386,6 +410,9 @@ function sfx(type) {
 
 const _ICON_HEART  = `<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 21C5 15.5 2 12 2 8a5.2 5.2 0 0 1 10-2 5.2 5.2 0 0 1 10 2c0 4-3 7.5-10 13z"/></svg>`;
 const _ICON_SHIELD = `<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2l8 3v6c0 5.5-3.5 9-8 11-4.5-2-8-5.5-8-11V5z"/></svg>`;
+const _ICON_SWORD  = `<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M22 2l-1 5.5L11.5 17 7 12.5 16.5 3z"/><path d="M4.6 11.7l7.7 7.7-1.7 1.7-2.6-2.6L4.5 22 2 19.5 5.5 16l-2.6-2.6z"/></svg>`;
+const _ICON_POINTS = `<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2l3 6.6 7 .8-5.2 4.8 1.4 7L12 17.7 5.8 21.2l1.4-7L2 9.4l7-.8z"/></svg>`;
+const _CHEST_ICONS = { sword: _ICON_SWORD, shield: _ICON_SHIELD, points: _ICON_POINTS };
 const _CHEST = `<svg class="endless-chest__svg" viewBox="0 0 64 56" aria-hidden="true">
   <g class="endless-chest__glow"><path d="M14 26L4 2h56L50 26z" fill="#ffe27a" opacity=".45"/></g>
   <g class="endless-chest__lid"><path d="M6 26v-6C6 12 12 8 18 8h28c6 0 12 4 12 12v6z" fill="#8a5426"/><path d="M6 26v-4h52v4z" fill="#d4a84b"/></g>
@@ -428,22 +455,22 @@ function renderPlay() {
 
   $root.innerHTML = `
     <section class="endless__hud">
-      <div class="endless__lives" aria-label="${t('endless_lives')}: ${r.lives}${r.shield ? ` + ${t('endless_shield')}` : ''}">${hearts}
-        <span class="endless__shield${r.shield ? ' endless__shield--on' : res?.blocked ? ' endless__shield--break' : ''}" title="${t('endless_shield')}">${_ICON_SHIELD}</span></div>
+      <div class="endless__lives" aria-label="${t('endless_lives')}: ${r.lives}${r.shield ? ` + ${t('endless_shield')}` : ''}${r.sword ? ` + ${t('endless_sword')}` : ''}">${hearts}
+        <span class="endless__shield${r.shield ? ' endless__shield--on' : res?.blocked ? ' endless__shield--break' : ''}" title="${t('endless_shield')}">${_ICON_SHIELD}</span>
+        <span class="endless__sword${r.sword ? ' endless__sword--on' : res?.swordLost ? ' endless__sword--break' : ''}" title="${t('endless_sword')}">${_ICON_SWORD}</span></div>
       <div class="endless__stats">${stat('endless_round', Math.max(1, r.round))}${stat('endless_streak', r.streak)}${stat('endless_points', fmtNum(r.points))}</div>
-      <div class="endless__style" id="el-style"><b class="endless__rank"></b><div class="endless__bar"><i></i></div><span class="endless__mult"></span></div>
+      <div class="endless__style${r.sword ? ' endless__style--sword' : ''}" id="el-style"><b class="endless__rank"></b><div class="endless__bar"><i></i></div><span class="endless__mult"></span></div>
       ${chestMeterHTML(r)}
     </section>
     <section class="col endless__round${res ? res.hit ? ' col--correct' : ' col--wrong' : ''}">
       ${cur ? `<div class="col__header col__header--clickable" id="el-song"></div><div class="covers-grid">${covers}</div>`
             : `<div class="endless__wait"><div class="loading-spinner"></div><p class="loading-text">${t('endless_preparing')}</p></div>`}
-      ${res?.chest ? `<div class="endless-chest">${_CHEST}<strong>${t('endless_chest')}</strong>
-        <span>${res.chest === 'shield' ? t('endless_chest_shield') : t('endless_chest_points').replace('{n}', EL.chestPoints)}</span></div>` : ''}
+      ${isChoosing(r) ? chestHTML(r) : ''}
     </section>
     <div class="endless__actions">
       ${res ? `<p class="endless__result endless__result--${res.hit ? 'hit' : 'miss'}" role="status">${
-        res.hit ? `${t('endless_hit')} +${res.pts} <small>${fmtMult(res.mult)}</small>` : res.blocked ? t('endless_blocked') : t('endless_miss')}</p>
-        <button class="btn endless__next" id="el-next"><span>${t(r.lives > 0 ? 'endless_next' : 'endless_see_result')}</span></button>` : ''}
+        res.hit ? `${t('endless_hit')} +${res.pts} <small>${fmtMult(res.mult)}</small>` : (res.blocked ? t('endless_blocked') : t('endless_miss')) + (res.swordLost ? ` <small>${t('endless_sword_lost')}</small>` : '')}</p>
+        ${isChoosing(r) ? '' : `<button class="btn endless__next" id="el-next"><span>${t(r.lives > 0 ? 'endless_next' : 'endless_see_result')}</span></button>`}` : ''}
       <div class="endless__tools">
         <label><input type="checkbox" id="el-pause" ${r.paused ? 'checked' : ''}> ${t('endless_pause')}</label>
         <button type="button" id="el-quit">${t('endless_quit')}</button>
@@ -453,10 +480,19 @@ function renderPlay() {
   renderSongHeader();
   renderStyle();
   $root.querySelectorAll('.cover-item').forEach(b => b.addEventListener('click', () => guess(cur.covers[b.dataset.i])));
+  $root.querySelectorAll('.endless-choice').forEach(b => b.addEventListener('click', () => chooseChest(b.dataset.option)));
   document.getElementById('el-song')?.addEventListener('click', togglePlayback);
   document.getElementById('el-next')?.addEventListener('click', advance);
   document.getElementById('el-pause').addEventListener('change', togglePause);
   document.getElementById('el-quit').addEventListener('click', quitRun);
+}
+
+// Cofre abierto: dos cartas a elegir, encima de las portadas
+function chestHTML(r) {
+  const text = o => t(`endless_${o}_desc`).replace('{n}', o === 'sword' ? Math.round((EL.swordGain - 1) * 100) : EL.chestPoints);
+  return `<div class="endless-chest" role="group" aria-label="${t('endless_chest')}">${_CHEST}<strong>${t('endless_chest')}</strong>
+    <div class="endless-chest__options">${chestOptions(r).map(o => `<button type="button" class="endless-choice endless-choice--${o}" data-option="${o}">
+      ${_CHEST_ICONS[o]}<b>${t('endless_' + o)}</b><span>${text(o)}</span></button>`).join('')}</div></div>`;
 }
 
 // Aciertos seguidos que faltan para el próximo cofre, con una marca por acierto
@@ -506,6 +542,7 @@ function renderEnd() {
       ${box('endless_hits', r.hits)}${box('endless_best_streak', r.bestStreak)}${box('endless_max_rank', EL_RANKS[r.maxRank].id)}
       ${box('endless_avg_mult', r.hits ? '×' + num(r.multSum / r.hits) : '–')}${box('endless_avg_time', r.times.length ? num(avg(r.times)) + ' s' : '–')}${box('endless_chests', r.chests)}
     </div>
+    ${r.chests ? `<p class="endless__keys">${t('endless_chosen')}: ${Object.entries(r.chosen).filter(([, n]) => n).map(([o, n]) => `${t('endless_' + o)} ×${n}`).join(' · ') || '–'}</p>` : ''}
     ${r.swapped ? `<p class="endless__keys">${t('endless_swapped').replace('{n}', r.swapped)}</p>` : ''}
     <button class="btn endless__cta" id="el-start">${t('endless_again')}</button></section>`;
   document.getElementById('el-start').addEventListener('click', async () => { await loadReserve(); startRun(); });
@@ -529,6 +566,10 @@ async function loadReserve() {
 
 document.addEventListener('keydown', e => {
   if (view !== 'play' || !run || e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
+  if (isChoosing(run) && !document.querySelector('#cc-ok, .modal--open')) {
+    if (/^[12]$/.test(e.key)) chooseChest(chestOptions(run)[e.key - 1]);
+    return;
+  }
   if (document.querySelector('#cc-ok, .modal--open') || e.target.matches('input, a, button:not(.cover-item, .play-btn)')) return;
   if (/^[1-4]$/.test(e.key) && run.cur)  { guess(run.cur.covers[e.key - 1]); }
   else if (e.key === ' ')                { e.preventDefault(); togglePlayback(); }
