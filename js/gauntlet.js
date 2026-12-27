@@ -32,6 +32,8 @@ const GT = {
   // tampoco hay grupos en modo estricto (señuelos muy parecidos)
   easy: [{ until: 1, pop: 6 }, { until: 3, pop: 5 }, { until: 6, pop: 4 }, { until: 10, pop: 3 }],
   easyUntil: 6,
+  // Después se va complicando: los juegos de esa popularidad salen cada vez menos desde la ronda from, y nunca desde to
+  fade: { 6: { from: 10, to: 30 }, 5: { from: 20, to: 40 }, 4: { from: 30, to: 50 }, 3: { from: 40, to: 60 } },
   nextOk: 2500, nextFail: 4500, nextChest: 1500,   // ms hasta la siguiente ronda
 };
 
@@ -72,10 +74,16 @@ const pickRandom = arr => arr[Math.floor(Math.random() * arr.length)];
 
 const minPop = round => GT.easy.find(e => round <= e.until)?.pop ?? 0;
 
+// Probabilidad (0-1) de aceptar un juego de esa popularidad en esa ronda
+function popChance(pop, round) {
+  const f = GT.fade[pop];
+  return f ? Math.min(1, Math.max(0, (f.to - round) / (f.to - f.from))) : 1;
+}
+
 // → { game, trackIndex, hash } de un juego que no haya sido respuesta en esta run, para la ronda indicada
 function pickSong(r, round, useReserve) {
   const pop  = minPop(round);
-  const free = g => g.pop >= pop && !r.used.has(g.id) && !blocked.has(g.id);
+  const free = g => g.pop >= pop && popChance(g.pop, round) > 0 && !r.used.has(g.id) && !blocked.has(g.id);
   if (useReserve) {
     const heard = new Set(loadHeard());
     const ready = reserve.filter(s => free(s.game) && !r.tried.has(s.hash));
@@ -83,11 +91,12 @@ function pickSong(r, round, useReserve) {
     if (song) return song;
   }
   let pool = GAME_DB.filter(g => free(g) && g.tracks.some(isPlayable));
-  if (!pool.length) { r.used.clear(); pool = GAME_DB.filter(g => g.tracks.some(isPlayable)); }
+  if (!pool.length) { r.used.clear(); pool = GAME_DB.filter(g => popChance(g.pop, round) > 0 && g.tracks.some(isPlayable)); }
   const heard = new Set(loadHeard());
   let song;
   for (let i = 0; i < 20; i++) {
     const game  = pickRandom(pool);
+    if (Math.random() >= popChance(game.pop, round)) { i--; continue; }
     const idx   = pickRandom(game.tracks.map((_, n) => n).filter(n => isPlayable(game.tracks[n])));
     const track = game.tracks[idx];
     song = { game, trackIndex: idx, hash: clipKey(track.mp3Url, track.startSeconds) };
