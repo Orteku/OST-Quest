@@ -550,7 +550,7 @@ function mountHud() {
         <div id="gt-points"></div>
         <div class="gauntlet__items" id="gt-items"></div>
       </div>
-      <div class="gauntlet__rows">
+      <div class="gauntlet__rows gauntlet__rows--style">
         <div class="gauntlet__side" id="gt-prev" aria-hidden="true"></div>
         <div class="gauntlet__bar"><i></i></div>
         <div class="gauntlet__side" id="gt-following" aria-hidden="true"></div>

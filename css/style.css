@@ -3276,7 +3276,7 @@ body.theme--light .legal-page a { color: #4a6c10; }
 /* ─── Modo desafío (gauntlet.html) ──────────────────────────────────────────── */
 .gm-tools { display: inline-flex; gap: 6px; flex-shrink: 0; }
 
-.gauntlet { padding-top: 10px; display: flex; flex-direction: column; gap: 11px; }
+.gauntlet { padding-top: 10px; display: flex; flex-direction: column; gap: 22px; }
 .gauntlet__spinner { margin: 120px auto; }
 .gauntlet__panel, .gauntlet__hud { background: #1b1c21; border-radius: 10px; box-shadow: var(--panel-shadow); }
 .gauntlet__panel { padding: 24px 22px 26px; width: 100%; max-width: 520px; margin: 24px auto; }
@@ -3314,16 +3314,22 @@ body.theme--light .legal-page a { color: #4a6c10; }
 .gauntlet__lives svg { width: 32px; height: 32px; display: block; }
 .gauntlet__heart { color: #e04848; }
 .gauntlet__heart--lost { color: #33343d; }
-.gauntlet__rank { position: relative; width: 126px; height: 84px; display: grid; place-items: center; }
-.gauntlet__letter { position: relative; width: 100%; height: 58px; }
+.gauntlet__rank { position: relative; width: 156px; height: 92px; display: grid; place-items: center; }
+.gauntlet__letter { position: relative; width: 100%; height: 88px; }
 :is(.gauntlet__letter, .gauntlet__side) > span { position: absolute; inset: 0; }
 :is(.gauntlet__letter, .gauntlet__side) img { display: block; width: 100%; height: 100%; object-fit: contain; }
-.gauntlet__points { display: flex; align-items: center; gap: 9px; font-family: 'Barlow Condensed', sans-serif; }
-.gauntlet__points strong { font-size: 38px; font-weight: 800; line-height: 1; font-variant-numeric: tabular-nums; }
-.gauntlet__points span { display: block; font-size: 14px; line-height: 1.1; color: #8a8a96; }
-.gauntlet__mult { font-size: 18px; font-weight: 700; line-height: 1.1; color: var(--ink); }
+/* El número manda; a su lado, el texto queda a ras de su borde de arriba y el multiplicador, del de abajo */
+.gauntlet__points { display: flex; gap: 9px; font-family: 'Barlow Condensed', sans-serif; }
+.gauntlet__points div { display: flex; flex-direction: column; justify-content: space-between; }
+.gauntlet__points strong { font-size: 54px; font-weight: 800; line-height: 0.72; color: #a6c63a; font-variant-numeric: tabular-nums; }
+.gauntlet__points span { font-size: 14px; line-height: 0.72; color: #8a8a96; }
+.gauntlet__mult { font-size: 18px; font-weight: 700; line-height: 0.72; color: var(--ink); }
 
 .gauntlet__rows { display: grid; grid-template-columns: 70px 1fr 70px; align-items: center; gap: 12px; }
+/* La barra ocupa casi todo el ancho, con las letras de los lados pegadas a ella */
+.gauntlet__rows--style { grid-template-columns: 50px 1fr 50px; gap: 8px; }
+#gt-prev img { object-position: right; }
+#gt-following img { object-position: left; }
 .gauntlet__items { grid-area: 1 / 3; justify-self: end; display: flex; gap: 10px; }
 .gauntlet__items svg { width: 32px; height: 32px; display: block; }
 .gauntlet__shield, .gauntlet__sword { color: #33343d; }
@@ -3361,7 +3367,7 @@ body.theme--light .legal-page a { color: #4a6c10; }
 @keyframes gauntlet-gain { from { opacity: 0; transform: scale(2.4); } }
 .gauntlet__gain--points { animation-name: gauntlet-gain-stat; }
 @keyframes gauntlet-gain-stat { from { transform: scale(1.35); } }
-@keyframes gauntlet-gain-points { from { color: #b8e030; } }
+@keyframes gauntlet-gain-points { from { color: #f0c868; } }
 @keyframes gauntlet-burst { from { opacity: 1; } to { opacity: 0; transform: scale(2.6); } }
 
 /* Detrás de la letra, un vinilo que gira (gauntlet.js) y late como un altavoz, más a menudo cuanto más alto es el rango (en D no).
@@ -3374,7 +3380,7 @@ body.theme--light .legal-page a { color: #4a6c10; }
 .gauntlet__hud[data-rank="SS"]  { --beat: 1.085; --beat-time: 1.05s; --glow: 8px; }
 .gauntlet__hud[data-rank="SSS"] { --beat: 1.1;   --beat-time: 0.8s; --glow: 12px; }
 .gauntlet__vinyl { position: absolute; width: 104px; height: 104px; top: 50%; left: 50%; margin: -52px 0 0 -52px; }
-.gauntlet__vinyl img { display: block; width: 100%; height: 100%; opacity: 0.6; filter: contrast(0.7) brightness(1.15); }
+.gauntlet__vinyl img { display: block; width: 100%; height: 100%; opacity: 0.4; filter: contrast(0.7) brightness(1.15); }
 .gauntlet__vinyl::after { content: ''; position: absolute; inset: 0; border-radius: 50%; border: 2px solid var(--rank); opacity: 0; }
 .gauntlet__hud:not([data-rank="D"]) .gauntlet__vinyl { animation: gauntlet-beat var(--beat-time) infinite; }
 .gauntlet__hud:not([data-rank="D"]) .gauntlet__vinyl::after { animation: gauntlet-wave var(--beat-time) ease-out infinite; }
@@ -3468,7 +3474,8 @@ body.theme--light :is(.gauntlet__total, .gauntlet__result--hit) { color: #4a6c10
 body.theme--light :is(.gauntlet__text--error, .gauntlet__result--miss) { color: #b02020; }
 body.theme--light .gauntlet__next { background: #d6d3cb; color: #3c5a0c; }
 body.theme--light .gauntlet__hud { --ink: color-mix(in srgb, var(--rank) 55%, #000); }
-body.theme--light .gauntlet__vinyl img { opacity: 0.45; filter: none; }
+body.theme--light .gauntlet__vinyl img { opacity: 0.3; filter: none; }
+body.theme--light .gauntlet__points strong { color: #587a18; }
 body.theme--light .gauntlet__pips i:not(.on) { background: #c4c1b8; }
 body.theme--light :is(.gauntlet__streak, .gauntlet__round-num) strong { color: #1e1d28; }
 body.theme--light .gauntlet__pause:hover { color: #1e1d28; }
@@ -3476,23 +3483,27 @@ body.theme--light .gauntlet__quit:hover { color: #b02020; }
 body.theme--light .gauntlet__tickets { color: #62626e; }
 body.theme--light .gauntlet__tickets strong { color: #2a2a30; }
 body.theme--light .gauntlet__tickets svg { color: #7a5410; }
+/* Los puntos solo pesan a la derecha: rango y puntos se corren un poco para que el conjunto se vea centrado */
+@media (min-width: 741px) { .gauntlet__rank, #gt-points { position: relative; left: -36px; } }
 /* Sin sitio para todo en una fila: los puntos bajan debajo del rango */
-@media (max-width: 680px) {
-  .gauntlet__top { gap: 4px 6px; }
+@media (max-width: 740px) {
+  .gauntlet__top { gap: 10px 6px; }
   #gt-points { grid-area: 2 / 1 / 3 / 4; justify-self: center; }
 }
 @media (max-width: 520px) {
   .gauntlet__hud { padding: 9px 10px 10px; gap: 6px; }
   .gauntlet__lives { gap: 4px; }
   .gauntlet__lives svg { width: 25px; height: 25px; }
-  .gauntlet__rank { width: 96px; height: 66px; }
-  .gauntlet__letter { height: 44px; }
+  .gauntlet__rank { width: 123px; height: 74px; }
+  .gauntlet__letter { height: 70px; }
   .gauntlet__vinyl { width: 82px; height: 82px; margin: -41px 0 0 -41px; }
   .gauntlet__points { gap: 6px; }
-  .gauntlet__points strong { font-size: 28px; }
+  .gauntlet__points strong { font-size: 40px; }
   .gauntlet__points span { font-size: 12px; }
   .gauntlet__mult { font-size: 15px; }
+  .gauntlet { gap: 14px; }
   .gauntlet__rows { grid-template-columns: 60px 1fr 60px; gap: 9px; }
+  .gauntlet__rows--style { grid-template-columns: 36px 1fr 36px; gap: 7px; }
   .gauntlet__streak { font-size: 14px; }
   .gauntlet__streak strong { font-size: 19px; }
   .gauntlet__items { gap: 6px; }
@@ -3507,7 +3518,7 @@ body.theme--light .gauntlet__tickets svg { color: #7a5410; }
   .gauntlet-chest__box { width: 96px; height: 96px; }
   .gauntlet__round .covers-grid { grid-template-columns: repeat(2, 1fr); margin: 0 auto;
     /* Que quepa todo sin desplazar la página, según lo alta que sea la pantalla */
-    max-width: clamp(220px, (100dvh - 555px) / 1.4, 330px); }
+    max-width: clamp(220px, (100dvh - 576px) / 1.4, 330px); }
 }
 @media (prefers-reduced-motion: reduce) {
   .gauntlet-chest, .gauntlet-chest__box::before, .gauntlet-chest__box img, .gauntlet__ghost, .gauntlet__gain, .gauntlet__cta--denied, .gauntlet__cta--used .gauntlet__cost { animation-duration: 0.01s; animation-delay: 0s; }
