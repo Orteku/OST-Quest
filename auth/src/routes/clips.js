@@ -51,7 +51,7 @@ const MAX_WHOLE_BYTES = 24 * 1024 * 1024;   // los no MP3 van enteros: KV admite
 const AUDIO_TYPES = { m4a: 'audio/mp4', mp4: 'audio/mp4', aac: 'audio/aac', ogg: 'audio/ogg', opus: 'audio/ogg', wav: 'audio/wav', flac: 'audio/flac' };
 
 // Descarga una canción y se queda con el tramo que suena → { bytes, offset, type }. offset: segundo del
-// fragmento en el que cae startSeconds. También la usa el modo infinito (routes/endless.js)
+// fragmento en el que cae startSeconds. También la usa el modo desafío (routes/gauntlet.js)
 export async function fetchClip(url, start) {
   const r = await fetch(url, { signal: AbortSignal.timeout(FETCH_TIMEOUT_MS) });
   if (!r.ok) throw new Error('HTTP ' + r.status);

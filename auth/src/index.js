@@ -8,7 +8,7 @@ import { handleSteamStart, handleSteamCallback } from './routes/steam.js';
 import { handleGetMe, handleSetUsername, handleUnlink, handleDeleteAccount, handleGetAchievements, handleUnlockAchievement, handleSetAvatar, handleBackfillAchievements, handleGetPublicPlayer, handleLinkTicket } from './routes/user.js';
 import { handleGmLogin, handleGmGetGames, handleGmSaveGames, handleGmGetTranslations, handleGmSaveTranslations, handleGmGetSpecials, handleGmSaveSpecials, handleGmLinkStatus, handleGmGetAchievements, handleGmSaveAchievements } from './routes/gm.js';
 import { prepareClips, handleGetClipIndex, handleGetClip } from './routes/clips.js';
-import { handleEndlessReady, handleEndlessClip } from './routes/endless.js';
+import { handleGauntletReady, handleGauntletClip } from './routes/gauntlet.js';
 import { handleSubmitScore, handleMigrateScores, handleGetStats, handleGetResults, handleFillResults, handleGetHistory } from './routes/scores.js';
 
 export default {
@@ -82,10 +82,10 @@ export default {
       const clip = method === 'GET' && path.match(/^\/clip\/(\d{4}-\d{2}-\d{2})\/([0-9a-f]{8})(?:\.mp3|\/([a-z0-9]{1,16}\.[a-z0-9]{2,4}))$/);
       if (clip) return handleGetClip(request, env, clip[1], clip[2], clip[3]);
 
-      // ── Modo infinito (en pruebas, solo rol GM) ─────────────────────────
-      if (path === '/endless/ready' && method === 'GET') return handleEndlessReady(request, env, db);
-      const endlessClip = method === 'GET' && path.match(/^\/endless\/clip\/(\d{1,6})\/([0-9a-f]{8})$/);
-      if (endlessClip) return handleEndlessClip(request, env, ctx, db, Number(endlessClip[1]), endlessClip[2]);
+      // ── Modo desafío (en pruebas, solo rol GM) ─────────────────────────
+      if (path === '/gauntlet/ready' && method === 'GET') return handleGauntletReady(request, env, db);
+      const gauntletClip = method === 'GET' && path.match(/^\/gauntlet\/clip\/(\d{1,6})\/([0-9a-f]{8})$/);
+      if (gauntletClip) return handleGauntletClip(request, env, ctx, db, Number(gauntletClip[1]), gauntletClip[2]);
 
       // ── Datos públicos (tarjeta de jugador del ranking) ─────────────────
       const playerMatch = method === 'GET' && path.match(/^\/public\/player\/([a-zA-Z0-9_]{1,40})$/);

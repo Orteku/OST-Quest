@@ -299,20 +299,20 @@ function _renderAuthBtn() {
 
 const _ICON_BOOK = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 4h6a4 4 0 0 1 4 4v13a3 3 0 0 0-3-3H2z"/><path d="M22 4h-6a4 4 0 0 0-4 4v13a3 3 0 0 1 3-3h7z"/></svg>`;
 
-const _ICON_INFINITY = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 12c-2-2.7-4-4-6-4a4 4 0 0 0 0 8c2 0 4-1.3 6-4zm0 0c2 2.7 4 4 6 4a4 4 0 0 0 0-8c-2 0-4 1.3-6 4z"/></svg>`;
+const _ICON_GAUNTLET = `<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M22 2l-1 5.5L11.5 17 7 12.5 16.5 3z"/><path d="M4.6 11.7l7.7 7.7-1.7 1.7-2.6-2.6L4.5 22 2 19.5 5.5 16l-2.6-2.6z"/></svg>`;
 
-// Botones junto al nombre, solo en cuentas con rol GM: bestiario (editor de la base de juegos) y modo infinito.
+// Botones junto al nombre, solo en cuentas con rol GM: bestiario (editor de la base de juegos) y modo desafío.
 // Es solo un enlace: el permiso lo comprueba el worker en cada petición del editor.
 // El bestiario se entra con contraseña: sin ella, el libro sale en rojo y avisa (al pasar el ratón o al pulsarlo)
 function _gmToolsHTML() {
   if (_profile?.is_gm !== true) return '';
-  return `<span class="gm-tools">${_gmBookHTML()}${_gmEndlessHTML()}</span>`;
+  return `<span class="gm-tools">${_gmBookHTML()}${_gmGauntletHTML()}</span>`;
 }
 
-// Modo infinito, en pruebas: de momento solo lo ven los GM (el worker lo comprueba al pedir las canciones)
-function _gmEndlessHTML() {
-  const label = _esc(t('endless_title'));
-  return `<a class="gm-book" href="endless" title="${label}" aria-label="${label}">${_ICON_INFINITY}</a>`;
+// Modo desafío, en pruebas: de momento solo lo ven los GM (el worker lo comprueba al pedir las canciones)
+function _gmGauntletHTML() {
+  const label = _esc(t('gauntlet_title'));
+  return `<a class="gm-book" href="gauntlet" title="${label}" aria-label="${label}">${_ICON_GAUNTLET}</a>`;
 }
 
 function _gmBookHTML() {

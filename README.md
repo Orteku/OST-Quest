@@ -82,7 +82,7 @@ auth/src/
     └── gm.js             # Editor de la base de juegos (solo cuentas con rol GM)
     ├── scores.js         # Puntuaciones, historial, estadísticas, migración
     ├── clips.js          # Fragmentos de audio de la quest del día (cron + KV)
-    └── endless.js        # Fragmentos de audio del modo infinito (solo rol GM)
+    └── gauntlet.js        # Fragmentos de audio del modo desafío (solo rol GM)
 ```
 Secretos (`npx wrangler secret put …`): `JWT_SECRET`, `SUPABASE_URL`, `SUPABASE_SERVICE_KEY`, credenciales de
 Google, Discord y Twitch, y `RESEND_API_KEY`. Ver `auth/.dev.vars.example`.
@@ -114,8 +114,8 @@ pista sigue sin prepararse tras varios intentos (3 si es de hoy, 8 si es de mañ
 `ALERT_EMAIL` (`wrangler.jsonc`). El hash es FNV-1a de `url|startSeconds` (`clipKey()` en el worker y en
 `js/assets.js`): si la pista cambia en la base, deja de casar y se usa la original.
 
-**Modo infinito** (`endless.html`, en pruebas, solo rol GM): el navegador prepara 5 rondas por delante y pide cada fragmento a
-`/endless/clip/{juego}/{hash}`. El worker lo corta al momento y lo guarda 7 días en KV (`endless:{hash}`); `/endless/ready` lista los
+**Modo desafío** (`gauntlet.html`, en pruebas, solo rol GM): el navegador prepara 5 rondas por delante y pide cada fragmento a
+`/gauntlet/clip/{juego}/{hash}`. El worker lo corta al momento y lo guarda 7 días en KV (`gauntlet:{hash}`); `/gauntlet/ready` lista los
 guardados, que sirven para las primeras rondas y de respaldo si las fuentes fallan. Una canción que no carga se cambia por otra.
 
 ### Selección de señuelos (`js/algorithm.js`)

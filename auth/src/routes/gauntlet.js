@@ -1,4 +1,4 @@
-// Audio del modo infinito (endless.html), en pruebas: solo cuentas con rol GM.
+// Audio del modo desafío (gauntlet.html), en pruebas: solo cuentas con rol GM.
 //
 // El navegador elige las canciones de las rondas que vienen y pide aquí cada fragmento por juego y hash
 // (clipKey de URL + startSeconds). Nunca se acepta una URL del cliente: la pista se busca en la base.
@@ -12,7 +12,7 @@ import { corsHeaders, json } from '../lib/cors.js';
 import { requireAuth } from './user.js';
 import { clipKey, fetchClip, isCacheable } from './clips.js';
 
-const PREFIX   = 'endless:';
+const PREFIX   = 'gauntlet:';
 const KEEP_SECS = 7 * 86_400;
 
 async function requireGmSession(request, env, db) {
@@ -22,16 +22,16 @@ async function requireGmSession(request, env, db) {
   return user?.is_gm === true ? null : json({ error: 'not_gm' }, 403, request);
 }
 
-// GET /endless/ready → { clips: [hash] }  fragmentos ya guardados (como mucho 1000)
-export async function handleEndlessReady(request, env, db) {
+// GET /gauntlet/ready → { clips: [hash] }  fragmentos ya guardados (como mucho 1000)
+export async function handleGauntletReady(request, env, db) {
   const err = await requireGmSession(request, env, db);
   if (err) return err;
   const { keys } = await env.CLIPS.list({ prefix: PREFIX });
   return json({ clips: keys.map(k => k.name.slice(PREFIX.length)) }, 200, request);
 }
 
-// GET /endless/clip/:juego/:hash → el fragmento; X-Clip-Offset dice en qué segundo empieza a sonar
-export async function handleEndlessClip(request, env, ctx, db, gameId, hash) {
+// GET /gauntlet/clip/:juego/:hash → el fragmento; X-Clip-Offset dice en qué segundo empieza a sonar
+export async function handleGauntletClip(request, env, ctx, db, gameId, hash) {
   const err = await requireGmSession(request, env, db);
   if (err) return err;
 
@@ -47,13 +47,13 @@ export async function handleEndlessClip(request, env, ctx, db, gameId, hash) {
   try {
     clip = await fetchClip(track.mp3Url, Number(track.startSeconds) || 0);
   } catch (e) {
-    console.warn('endless clip failed', gameId, track.mp3Url, e?.message);
+    console.warn('gauntlet clip failed', gameId, track.mp3Url, e?.message);
     return json({ error: 'clip_failed' }, 502, request);
   }
   const meta = { type: clip.type, offset: clip.offset };
   // Si KV no acepta más escrituras hoy, el fragmento se sirve igual
   ctx.waitUntil(env.CLIPS.put(key, clip.bytes, { expirationTtl: KEEP_SECS, metadata: meta })
-    .catch(e => console.warn('endless clip not stored', e?.message)));
+    .catch(e => console.warn('gauntlet clip not stored', e?.message)));
   return clipResponse(request, clip.bytes, meta);
 }
 

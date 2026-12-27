@@ -1,4 +1,4 @@
-// Oesti Quest — Efectos de sonido del modo infinito. Sintetizados al momento, sin archivos.
+// Oesti Quest — Efectos de sonido del modo desafío. Sintetizados al momento, sin archivos.
 // Van al volumen del juego y suenan encima de la canción, así que son cortos y flojos.
 // Para oír uno desde la consola: sfx('rankUp', { rank: 4, sword: true })
 

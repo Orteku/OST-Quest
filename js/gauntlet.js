@@ -1,19 +1,19 @@
-// Oesti Quest — Modo infinito (endless.html). En pruebas: solo rol GM, y no se guarda nada de la run.
+// Oesti Quest — Modo desafío (gauntlet.html). En pruebas: solo rol GM, y no se guarda nada de la run.
 //
-// Las canciones se preparan por delante: el worker corta cada fragmento (auth/src/routes/endless.js) y aquí
+// Las canciones se preparan por delante: el worker corta cada fragmento (auth/src/routes/gauntlet.js) y aquí
 // se descarga entero antes de que llegue su ronda. Si una falla, se cambia por otra sin que se note.
 
 // ─── Ajustes del modo ─────────────────────────────────────────────────────────
 
-const EL = {
+const GT = {
   tickets: Infinity,    // en pruebas no se acaban. Para probar sin tickets: tickets = 0 en la consola
   lives: 3,
   skipIntro: 10,        // segundos que se adelanta la canción respecto a la quest: aquí se va con prisa
   minListen: 15,        // … salvo que quedara menos que esto por sonar
   points: 100,          // por acierto, antes del multiplicador
   chestEvery: 10,       // aciertos seguidos
-  chestPoints: 300,     // lo que se ofrece en lugar del escudo si ya se tiene
-  // Espada: dura hasta el siguiente cofre y se pierde al fallar
+  chestPoints: 300,     // lo que se ofrece en lugar de la espada o el escudo si ya se tienen
+  // Espada: se rompe al fallar, aunque el escudo absorba el fallo
   swordGain: 1.5,       // por cuánto multiplica el estilo ganado
   swordDecay: 0.7,      // … y la velocidad a la que baja la barra
   choiceGuard: 500,     // ms sin aceptar la elección, para que un doble toque al responder no elija solo
@@ -35,30 +35,31 @@ const EL = {
   nextOk: 2500, nextFail: 4500, nextChest: 1500,   // ms hasta la siguiente ronda
 };
 
-// decay: lo que baja la barra por segundo en ese rango
-const EL_RANKS = [
-  { id: 'D',   mult: 1,    decay: 1 },
-  { id: 'C',   mult: 1.1,  decay: 1.5 },
-  { id: 'B',   mult: 1.25, decay: 2.5 },
-  { id: 'A',   mult: 1.4,  decay: 4 },
-  { id: 'S',   mult: 1.6,  decay: 6 },
-  { id: 'SS',  mult: 1.8,  decay: 8 },
-  { id: 'SSS', mult: 2,    decay: 10 },
+// decay: lo que baja la barra por segundo en ese rango. spin: segundos por vuelta del vinilo
+// (cada cuánto late el vinilo va en el CSS: --beat-time)
+const GT_RANKS = [
+  { id: 'D',   mult: 1,    decay: 1, spin: 24 },
+  { id: 'C',   mult: 1.1,  decay: 1.5, spin: 16 },
+  { id: 'B',   mult: 1.25, decay: 2.5, spin: 12 },
+  { id: 'A',   mult: 1.4,  decay: 4, spin: 9 },
+  { id: 'S',   mult: 1.6,  decay: 6, spin: 7 },
+  { id: 'SS',  mult: 1.8,  decay: 8, spin: 5.5 },
+  { id: 'SSS', mult: 2,    decay: 10, spin: 4.5 },
 ];
-const EL_STYLE_MAX = EL_RANKS.length * 100;
+const GT_STYLE_MAX = GT_RANKS.length * 100;
 
-let tickets = EL.tickets; // cuando se abra al público los llevará el worker
+let tickets = GT.tickets; // cuando se abra al público los llevará el worker
 let run     = null;      // run en curso
 let reserve = [];        // canciones con fragmento ya guardado: [{ game, trackIndex, hash }]
 let blocked = new Set(); // juegos de las quests de hoy y mañana: no salen como respuesta
 let view = 'start';   // start | preparing | play | end | error | locked
 
-const $root = document.getElementById('endless');
+const $root = document.getElementById('gauntlet');
 
 // ─── Elección de canciones ────────────────────────────────────────────────────
 
 // Canciones oídas hace poco en este navegador, para no repetirlas de una run a otra
-const HEARD_KEY = 'ostquest_endless_heard', HEARD_MAX = 300;
+const HEARD_KEY = 'ostquest_gauntlet_heard', HEARD_MAX = 300;
 function loadHeard() { try { return JSON.parse(localStorage.getItem(HEARD_KEY)) || []; } catch { return []; } }
 function markHeard(hash) {
   const heard = loadHeard().filter(h => h !== hash);
@@ -69,7 +70,7 @@ function markHeard(hash) {
 const isPlayable = tr => /^https:\/\//i.test(tr?.mp3Url || '');
 const pickRandom = arr => arr[Math.floor(Math.random() * arr.length)];
 
-const minPop = round => EL.easy.find(e => round <= e.until)?.pop ?? 0;
+const minPop = round => GT.easy.find(e => round <= e.until)?.pop ?? 0;
 
 // → { game, trackIndex, hash } de un juego que no haya sido respuesta en esta run, para la ronda indicada
 function pickSong(r, round, useReserve) {
@@ -98,7 +99,7 @@ function pickSong(r, round, useReserve) {
 // Mismos señuelos que la quest del día: popularidad parecida y uno de cada tres grupos en modo estricto
 function pickCovers({ game, trackIndex }, round) {
   const tags    = effectiveTags(game, game.tracks[trackIndex]);
-  const weights = round > EL.easyUntil && Math.random() < 1 / 3 ? WEIGHTS.strict : WEIGHTS.normal;
+  const weights = round > GT.easyUntil && Math.random() < 1 / 3 ? WEIGHTS.strict : WEIGHTS.normal;
   const near    = GAME_DB.filter(g => g.id !== game.id && Math.abs(g.pop - game.pop) <= 1);
   const decoys  = weightedPickN(near, game, tags, weights, Math.random, 3);
   const picked  = pickDecoyTracks(decoys, game.tracks[trackIndex], Math.random);
@@ -111,7 +112,7 @@ function pickCovers({ game, trackIndex }, round) {
 // ─── Preparación de rondas ────────────────────────────────────────────────────
 
 async function fetchSong(song, signal) {
-  const res = await fetch(`${AUTH_URL}/endless/clip/${song.game.id}/${song.hash}`, {
+  const res = await fetch(`${AUTH_URL}/gauntlet/clip/${song.game.id}/${song.hash}`, {
     headers: { Authorization: `Bearer ${authGetSession()}` },
     signal: AbortSignal.any([signal, AbortSignal.timeout(40000)]),
   });
@@ -119,7 +120,7 @@ async function fetchSong(song, signal) {
   const offset = Number(res.headers.get('X-Clip-Offset')) || 0;
   const url  = URL.createObjectURL(await res.blob());
   const left = await audioDuration(url) - offset;   // lo que hay desde startSeconds (35 s en los fragmentos cortados)
-  const skip = left >= EL.skipIntro + EL.minListen ? EL.skipIntro : 0;
+  const skip = left >= GT.skipIntro + GT.minListen ? GT.skipIntro : 0;
   return { url, start: offset + skip, playSecs: left ? Math.min(30, Math.max(5, left - skip)) : 30 };
 }
 
@@ -136,9 +137,9 @@ function audioDuration(url) {
   });
 }
 
-// Mantiene EL.ahead rondas preparadas. Se juegan en orden, pero si una tarda se pasa a la siguiente que esté lista
+// Mantiene GT.ahead rondas preparadas. Se juegan en orden, pero si una tarda se pasa a la siguiente que esté lista
 function fillQueue(r) {
-  while (!r.over && !r.broken && r.loading < EL.parallel && r.queue.length + r.loading < EL.ahead) {
+  while (!r.over && !r.broken && r.loading < GT.parallel && r.queue.length + r.loading < GT.ahead) {
     r.loading++;
     prepareRound(r).finally(() => { r.loading--; onQueueChange(r); if (!r.over) fillQueue(r); });
   }
@@ -148,7 +149,7 @@ async function prepareRound(r) {
   const round = ++r.prepared;   // ronda para la que se prepara: decide la dificultad y el orden en la cola
   for (let attempt = 0; !r.over; attempt++) {
     // Las primeras rondas salen de lo ya guardado; y si las fuentes fallan, también se tira de ahí
-    const useReserve = attempt >= 2 ? 'any' : round <= EL.fromReserve ? 'new' : null;
+    const useReserve = attempt >= 2 ? 'any' : round <= GT.fromReserve ? 'new' : null;
     const song = pickSong(r, round, useReserve);
     r.used.add(song.game.id);
     r.tried.add(song.hash);
@@ -164,8 +165,8 @@ async function prepareRound(r) {
       if (r.over) return;
       r.fails++; r.swapped++;
       r.used.delete(song.game.id);   // el juego puede volver a salir con otra canción
-      console.warn('Modo infinito: canción cambiada', song.game.game, e.message);
-      if (e.fatal || r.fails >= EL.maxFails) { r.broken = true; return; }
+      console.warn('Modo desafío: canción cambiada', song.game.game, e.message);
+      if (e.fatal || r.fails >= GT.maxFails) { r.broken = true; return; }
     }
   }
 }
@@ -174,16 +175,16 @@ function onQueueChange(r) {
   if (r !== run || r.over) return;
   if (r.broken && !r.queue.length && (view === 'preparing' || r.waiting)) {
     // Con la run empezada se conserva lo conseguido; si no llegó a empezar, se devuelve el ticket
-    if (r.round) return endRun(false, t('endless_error'));
+    if (r.round) return endRun(false, t('gauntlet_error'));
     closeRun(r); run = null; tickets++; view = 'error'; return render();
   }
   if (view === 'preparing') {
     // La primera ronda siempre es la fácil: no se empieza sin ella
     const first  = r.queue[0]?.slot === 1;
-    const enough = r.broken ? r.queue.length : first && (r.queue.length >= EL.startWith || Date.now() - r.startedAt > EL.startMaxWait);
+    const enough = r.broken ? r.queue.length : first && (r.queue.length >= GT.startWith || Date.now() - r.startedAt > GT.startMaxWait);
     if (enough) return nextRound();
-    const bar = document.getElementById('el-prep');
-    if (bar) bar.style.width = `${r.queue.length / EL.startWith * 100}%`;
+    const bar = document.getElementById('gt-prep');
+    if (bar) bar.style.width = `${r.queue.length / GT.startWith * 100}%`;
   } else if (r.waiting && r.queue.length) nextRound();
 }
 
@@ -195,17 +196,17 @@ async function useTicket(btn) {
   if (_starting) return;
   if (tickets < 1) {
     sfx('error');
-    btn.classList.remove('endless__cta--denied');
+    btn.classList.remove('gauntlet__cta--denied');
     void btn.offsetWidth;   // para repetir la sacudida en cada intento
-    btn.classList.add('endless__cta--denied');
-    document.getElementById('el-no-tickets').hidden = false;
+    btn.classList.add('gauntlet__cta--denied');
+    document.getElementById('gt-no-tickets').hidden = false;
     return;
   }
   _starting = true;
   tickets--;
   sfx('ticket');
-  btn.classList.add('endless__cta--used');
-  document.getElementById('el-tickets').textContent = fmtTickets();
+  btn.classList.add('gauntlet__cta--used');
+  document.getElementById('gt-tickets').textContent = fmtTickets();
   try {
     await Promise.all([view === 'end' && loadReserve(), new Promise(done => setTimeout(done, 450))]);
   } finally { _starting = false; }
@@ -217,7 +218,7 @@ function startRun() {
   run = {
     queue: [], loading: 0, prepared: 0, fails: 0, swapped: 0, used: new Set(), tried: new Set(), abort: new AbortController(),
     startedAt: Date.now(), broken: false, waiting: false, over: false,
-    round: 0, lives: EL.lives, shield: false, sword: false, streak: 0, style: 0, points: 0,
+    round: 0, lives: GT.lives, shield: false, sword: false, streak: 0, style: 0, points: 0,
     hits: 0, bestStreak: 0, maxRank: 0, multSum: 0, times: [], chests: 0, chosen: { sword: 0, shield: 0, points: 0 }, chestAt: 0, fx: {},
     cur: null, result: null, playing: false, heardAt: 0, tickAt: 0, pick: null, paused: false, nextTimer: null,
   };
@@ -225,7 +226,7 @@ function startRun() {
   render();
   fillQueue(run);
   const r = run;
-  setTimeout(() => onQueueChange(r), EL.startMaxWait + 50);
+  setTimeout(() => onQueueChange(r), GT.startMaxWait + 50);
 }
 
 function closeRun(r) {
@@ -237,7 +238,7 @@ function closeRun(r) {
   r.queue = [];
 }
 
-const rankIndex = style => Math.min(EL_RANKS.length - 1, Math.floor(style / 100));
+const rankIndex = style => Math.min(GT_RANKS.length - 1, Math.floor(style / 100));
 
 // replace: la ronda actual no se ha podido reproducir y se cambia por otra, sin contar como ronda nueva
 function nextRound(replace = false) {
@@ -300,7 +301,7 @@ function applyDecay(r) {
   r.tickAt = now;
   while (dt > 0 && r.style > 0) {
     const step = Math.min(dt, 0.1);
-    r.style = Math.max(0, r.style - EL_RANKS[rankIndex(r.style)].decay * (r.sword ? EL.swordDecay : 1) * step);
+    r.style = Math.max(0, r.style - GT_RANKS[rankIndex(r.style)].decay * (r.sword ? GT.swordDecay : 1) * step);
     dt -= step;
   }
   const after = rankIndex(r.style);
@@ -315,7 +316,8 @@ function tick() {
   requestAnimationFrame(tick);
 }
 
-function guess(cover) {
+// at: dónde sale el HIT / MISS
+function guess(cover, at) {
   const r = run;
   if (!r?.cur || r.pick || view !== 'play') return;
   applyDecay(r);
@@ -325,15 +327,15 @@ function guess(cover) {
 
   if (hit) {
     // Cuenta el multiplicador del rango en el momento de responder
-    const { mult } = EL_RANKS[rankIndex(r.style)];
-    const pts  = Math.round(EL.points * mult);
-    const base = secs === null ? EL.gainMin : Math.max(EL.gainMin, EL.gainMax - EL.gainSlope * secs);
-    const gain = base * (r.sword ? EL.swordGain : 1);
+    const { mult } = GT_RANKS[rankIndex(r.style)];
+    const pts  = Math.round(GT.points * mult);
+    const base = secs === null ? GT.gainMin : Math.max(GT.gainMin, GT.gainMax - GT.gainSlope * secs);
+    const gain = base * (r.sword ? GT.swordGain : 1);
     const before = rankIndex(r.style);
-    r.style = Math.min(EL_STYLE_MAX, r.style + gain);
+    r.style = Math.min(GT_STYLE_MAX, r.style + gain);
     const after = rankIndex(r.style);
     if (after > before) {
-      r.style = Math.max(r.style, after * 100 + EL.rankCushion);
+      r.style = Math.max(r.style, after * 100 + GT.rankCushion);
       sfx('rankUp', { rank: after, sword: r.sword });
     }
     r.points += pts; r.multSum += mult; r.hits++; r.streak++;
@@ -341,12 +343,12 @@ function guess(cover) {
     r.bestStreak = Math.max(r.bestStreak, r.streak);
     r.maxRank    = Math.max(r.maxRank, after);
     r.result = { hit, pts, mult };
-    if (r.streak % EL.chestEvery === 0) openChest(r, after > before ? 0.4 : 0);
+    if (r.streak % GT.chestEvery === 0) openChest(r, after > before ? 0.4 : 0);
   } else {
     const blockedHit = r.shield, swordLost = r.sword;
     const before = rankIndex(r.style);
     r.streak = 0;
-    r.style  = Math.max(0, r.style - 100 * (blockedHit ? EL.shieldRanks : EL.missRanks));
+    r.style  = Math.max(0, r.style - 100 * (blockedHit ? GT.shieldRanks : GT.missRanks));
     r.shield = r.sword = false;
     if (!blockedHit) r.lives--;
     r.fx = { heart: !blockedHit, shield: blockedHit, sword: swordLost };
@@ -355,14 +357,24 @@ function guess(cover) {
     if (rankIndex(r.style) < before) sfx('rankDown', { rank: rankIndex(r.style), at: 0.45 });
     r.result = { hit, blocked: blockedHit, swordLost };
   }
+  if (at) showHitPopup(hit, at);
   render();
   scheduleNext();
 }
 
+// El mismo HIT / MISS flotante de la quest del día
+function showHitPopup(hit, { x, y }) {
+  const popup = document.createElement('div');
+  popup.className = `score-popup score-popup--${hit ? 'hit' : 'miss'}`;
+  popup.textContent = hit ? 'HIT' : 'MISS';
+  popup.style.left = x + 'px';
+  popup.style.top  = y - 10 + 'px';
+  document.body.appendChild(popup);
+  popup.addEventListener('animationend', () => popup.remove());
+}
+
 function openChest(r, soundDelay) {
   r.chests++;
-  r.fx.sword = r.sword;
-  r.sword = false;             // la anterior duraba hasta este cofre
   r.result.chest = 'pending';  // la run espera, sin límite de tiempo, a que se elija
   r.chestAt = performance.now();
   r.chestDelay = soundDelay;   // el cofre se abre a la vez que su sonido
@@ -370,12 +382,13 @@ function openChest(r, soundDelay) {
 }
 
 const isChoosing   = r => r?.result?.chest === 'pending';
-const chestOptions = r => ['sword', r.shield ? 'points' : 'shield'];
+// Lo que ya se tiene se cambia por puntos; con las dos cosas queda una sola carta de puntos
+const chestOptions = r => r.sword && r.shield ? ['points'] : [r.sword ? 'points' : 'sword', r.shield ? 'points' : 'shield'];
 
 function chooseChest(option) {
   const r = run;
-  if (view !== 'play' || !isChoosing(r) || performance.now() - r.chestAt < EL.choiceGuard) return;
-  if (option === 'points') r.points += EL.chestPoints;
+  if (view !== 'play' || !isChoosing(r) || performance.now() - r.chestAt < GT.choiceGuard) return;
+  if (option === 'points') r.points += GT.chestPoints;
   else r[option] = true;
   r.chosen[option]++;
   r.result.chest = option;
@@ -389,10 +402,10 @@ function scheduleNext() {
   const r = run;
   clearTimeout(r.nextTimer);
   if (isChoosing(r) || (r.paused && r.lives > 0)) return;
-  const ms = r.result.chest ? EL.nextChest : r.result.hit ? EL.nextOk : EL.nextFail;
+  const ms = r.result.chest ? GT.nextChest : r.result.hit ? GT.nextOk : GT.nextFail;
   r.nextTimer = setTimeout(advance, ms);
-  const btn = document.getElementById('el-next');
-  if (btn) { btn.style.setProperty('--next-ms', ms + 'ms'); btn.classList.add('endless__next--auto'); }
+  const btn = document.getElementById('gt-next');
+  if (btn) { btn.style.setProperty('--next-ms', ms + 'ms'); btn.classList.add('gauntlet__next--auto'); }
 }
 
 function advance() {
@@ -405,13 +418,13 @@ function togglePause() {
   run.paused = !run.paused;
   if (!run.paused) { if (run.pick) scheduleNext(); return; }
   clearTimeout(run.nextTimer);
-  if (run.lives > 0) document.getElementById('el-next')?.classList.remove('endless__next--auto');
+  if (run.lives > 0) document.getElementById('gt-next')?.classList.remove('gauntlet__next--auto');
   else if (run.pick) scheduleNext();
 }
 
 async function quitRun() {
   const r = run;
-  if (await customConfirm(t('endless_quit_confirm'), t('endless_quit')) && r === run && !r.over) endRun(true);
+  if (await customConfirm(t('gauntlet_quit_confirm'), t('gauntlet_quit')) && r === run && !r.over) endRun(true);
 }
 
 function endRun(quitted, note = '') {
@@ -430,10 +443,10 @@ const _ICON_TICKET = `<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="
 const _ICON_DOOR = `<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path fill-rule="evenodd" d="M4 3.5a1 1 0 0 1 1-1h13a1 1 0 0 1 1 1V20h2v1.8h-6V20h2V4.5h-3V3.5zM4 3.7l8.7 2.2a1 1 0 0 1 .8 1V22.5a.8.8 0 0 1-1 .8L4.8 21.4a1 1 0 0 1-.8-1zM10.3 13.2a1.1 1.3 0 1 0 0 2.6 1.1 1.3 0 0 0 0-2.6z"/></svg>`;
 
 // Imágenes de los rangos, el cofre y las recompensas. Se cargan al entrar para que no aparezcan a trozos
-const EL_IMG  = name => `img/gauntlet/${name}.webp`;
-const rankImg = i => EL_IMG('rank-' + EL_RANKS[i].id.toLowerCase());
-const img     = (name, cls = '') => `<img src="${EL_IMG(name)}" alt="" class="${cls}" decoding="sync">`;
-const _preloaded = [...EL_RANKS.map((_, i) => rankImg(i)), ...['chest', 'chest-open', 'sword', 'shield', 'points'].map(EL_IMG)]
+const GT_IMG  = name => `img/gauntlet/${name}.webp`;
+const rankImg = i => GT_IMG('rank-' + GT_RANKS[i].id.toLowerCase());
+const img     = (name, cls = '') => `<img src="${GT_IMG(name)}" alt="" class="${cls}" decoding="sync">`;
+const _preloaded = [...GT_RANKS.map((_, i) => rankImg(i)), ...['chest', 'chest-open', 'sword', 'shield', 'points', 'vinyl'].map(GT_IMG)]
   .map(src => Object.assign(new Image(), { src }));
 
 
@@ -444,35 +457,35 @@ const fmtNum  = n => n.toLocaleString(document.documentElement.lang);
 function render() {
   if (view === 'play') return renderPlay();
   if (view === 'end')  return renderEnd();
-  const panel = html => { $root.innerHTML = `<section class="endless__panel"><h1 class="endless__title">${t('endless_title')}</h1>${html}</section>`; };
-  if (view === 'locked')    return panel(`<p class="endless__text">${t('endless_only_gm')}</p>`);
+  const panel = html => { $root.innerHTML = `<section class="gauntlet__panel"><h1 class="gauntlet__title">${t('gauntlet_title')}</h1>${html}</section>`; };
+  if (view === 'locked')    return panel(`<p class="gauntlet__text">${t('gauntlet_only_gm')}</p>`);
   if (view === 'preparing') {
-    return panel(`<p class="endless__text">${t('endless_preparing')}</p><div class="endless__prep"><i id="el-prep"></i></div>`);
+    return panel(`<p class="gauntlet__text">${t('gauntlet_preparing')}</p><div class="gauntlet__prep"><i id="gt-prep"></i></div>`);
   }
-  panel(`${view === 'error' ? `<p class="endless__text endless__text--error">${t('endless_error')}</p>` : ''}
-    <ul class="endless__rules">${t('endless_intro')}</ul>
-    ${ticketHTML('endless_start')}
-    <p class="endless__keys">${t('endless_keys')}</p>`);
+  panel(`${view === 'error' ? `<p class="gauntlet__text gauntlet__text--error">${t('gauntlet_error')}</p>` : ''}
+    <ul class="gauntlet__rules">${t('gauntlet_intro')}</ul>
+    ${ticketHTML('gauntlet_start')}
+    <p class="gauntlet__keys">${t('gauntlet_keys')}</p>`);
   bindTicket();
 }
 
 // Tickets que quedan y botón que gasta uno: sale antes de la primera run y al terminar cada una
 function ticketHTML(key) {
-  return `<p class="endless__tickets">${_ICON_TICKET} ${t('endless_tickets')}: <strong id="el-tickets">${fmtTickets()}</strong></p>
-    <button class="btn endless__cta" id="el-start">${t(key)}<span class="endless__cost">−1 ${_ICON_TICKET}</span></button>
-    <p class="endless__text endless__text--error endless__no-tickets" id="el-no-tickets" role="alert" hidden>${t('endless_no_tickets')}</p>`;
+  return `<p class="gauntlet__tickets">${_ICON_TICKET} ${t('gauntlet_tickets')}: <strong id="gt-tickets">${fmtTickets()}</strong></p>
+    <button class="btn gauntlet__cta" id="gt-start">${t(key)}<span class="gauntlet__cost">−1 ${_ICON_TICKET}</span></button>
+    <p class="gauntlet__text gauntlet__text--error gauntlet__no-tickets" id="gt-no-tickets" role="alert" hidden>${t('gauntlet_no_tickets')}</p>`;
 }
 function bindTicket() {
-  const btn = document.getElementById('el-start');
+  const btn = document.getElementById('gt-start');
   btn.addEventListener('click', () => useTicket(btn));
 }
 
 function renderPlay() {
   const r = run, cur = r.cur, res = r.result;
   // Animaciones de lo que se acaba de perder: una sola vez, aunque se vuelva a pintar
-  const fx = r.fx, ghost = (on, kind, icon) => on ? `<i class="endless__ghost endless__ghost--${kind}">${icon}</i>` : '';
+  const fx = r.fx, ghost = (on, kind, icon) => on ? `<i class="gauntlet__ghost gauntlet__ghost--${kind}">${icon}</i>` : '';
   r.fx = {};
-  const hearts = Array.from({ length: EL.lives }, (_, i) => `<span class="endless__heart${i < r.lives ? '' : ' endless__heart--lost'}">${_ICON_HEART}${ghost(fx.heart && i === r.lives, 'heart', _ICON_HEART)}</span>`).join('');
+  const hearts = Array.from({ length: GT.lives }, (_, i) => `<span class="gauntlet__heart${i < r.lives ? '' : ' gauntlet__heart--lost'}">${_ICON_HEART}${ghost(fx.heart && i === r.lives, 'heart', _ICON_HEART)}</span>`).join('');
 
   const covers = cur ? cur.covers.map((cv, i) => {
     const g = localizeGame(cv), name = _esc(g.game);
@@ -485,75 +498,93 @@ function renderPlay() {
       <img src="${_esc(cur.images[i])}" alt=""><span class="cover-item__label" style="font-size:${g.game.length > 24 ? 11 : 13}px">${name}</span></button>`;
   }).join('') : '';
 
-  $root.innerHTML = `
-    <section class="endless__hud${r.sword ? ' endless__hud--sword' : ''}" id="el-style">
-      <div class="endless__top">
-        <div class="endless__lives" role="img" aria-label="${t('endless_lives')}: ${r.lives}${r.shield ? ` + ${t('endless_shield')}` : ''}${r.sword ? ` + ${t('endless_sword')}` : ''}">${hearts}</div>
-        <div class="endless__rank"><img alt="" decoding="sync"><i></i></div>
-        <div class="endless__points${fx.gain === 'points' ? ' endless__gain endless__gain--points' : ''}"><strong>${fmtNum(r.points)}</strong>
-          <div><span>${t('endless_points')}</span><b class="endless__mult"></b></div></div>
-      </div>
-      <div class="endless__rows">
-        <div class="endless__items">
-          <span class="endless__shield${r.shield ? ' endless__shield--on' : ''}${fx.gain === 'shield' ? ' endless__gain' : ''}" title="${t('endless_shield')}">${_ICON_SHIELD}${ghost(fx.shield, 'shield', _ICON_SHIELD)}</span>
-          <span class="endless__sword${r.sword ? ' endless__sword--on' : ''}${fx.gain === 'sword' ? ' endless__gain' : ''}" title="${t('endless_sword')}">${_ICON_SWORD}${ghost(fx.sword, 'sword', _ICON_SWORD)}</span>
-        </div>
-        <div class="endless__side" id="el-prev"></div>
-        <div class="endless__bar"><i></i></div>
-        <div class="endless__side" id="el-following"></div>
-        ${streakHTML(r)}
-      </div>
-    </section>
-    <section class="col endless__round${res ? res.hit ? ' col--correct' : ' col--wrong' : ''}">
-      <div class="endless__stage">
-        <div>${cur ? `<div class="col__header col__header--clickable" id="el-song"></div><div class="covers-grid">${covers}</div>`
-            : `<div class="endless__wait"><div class="loading-spinner"></div><p class="loading-text">${t('endless_preparing')}</p></div>`}</div>
+  // El marcador se monta una vez por run y luego solo se actualiza: si no, el vinilo y la barra se reiniciarían
+  if (!document.getElementById('gt-style')) mountHud();
+  const put = (id, html) => { document.getElementById(id).innerHTML = html; };
+  document.getElementById('gt-style').classList.toggle('gauntlet__hud--sword', r.sword);
+  put('gt-lives', `<div class="gauntlet__lives" role="img" aria-label="${t('gauntlet_lives')}: ${r.lives}">${hearts}</div>`);
+  put('gt-points', `<div class="gauntlet__points${fx.gain === 'points' ? ' gauntlet__gain gauntlet__gain--points' : ''}"><strong>${fmtNum(r.points)}</strong>
+    <div><span>${t('gauntlet_points')}</span><b class="gauntlet__mult"></b></div></div>`);
+  const item = (key, icon) => `<span class="gauntlet__${key}${r[key] ? ` gauntlet__${key}--on` : ''}${fx.gain === key ? ' gauntlet__gain' : ''}" title="${t('gauntlet_' + key)}"${
+    r[key] ? ` role="img" aria-label="${t('gauntlet_' + key)}"` : ' aria-hidden="true"'}>${icon}${ghost(fx[key], key, icon)}</span>`;
+  put('gt-items', item('sword', _ICON_SWORD) + item('shield', _ICON_SHIELD));
+  put('gt-streak', streakHTML(r));
+
+  document.getElementById('gt-body').innerHTML = `
+    <section class="col gauntlet__round${res ? res.hit ? ' col--correct' : ' col--wrong' : ''}">
+      <div class="gauntlet__stage">
+        <div>${cur ? `<div class="col__header col__header--clickable" id="gt-song"></div><div class="covers-grid">${covers}</div>`
+            : `<div class="gauntlet__wait"><div class="loading-spinner"></div><p class="loading-text">${t('gauntlet_preparing')}</p></div>`}</div>
         ${isChoosing(r) ? chestHTML(r) : ''}
       </div>
-      <div class="endless__foot">
-        <span class="endless__round-num">${t('endless_round')} <strong>${Math.max(1, r.round)}</strong></span>
-        <label class="endless__pause"><input type="checkbox" class="switch-input" role="switch" id="el-pause" ${r.paused ? 'checked' : ''}><span class="switch" aria-hidden="true"></span>${t('endless_pause')}</label>
-        <button type="button" class="endless__quit" id="el-quit">${_ICON_DOOR}<span>${t('endless_quit')}</span></button>
+      <div class="gauntlet__foot">
+        <span class="gauntlet__round-num">${t('gauntlet_round')} <strong>${Math.max(1, r.round)}</strong></span>
+        <label class="gauntlet__pause"><input type="checkbox" class="switch-input" role="switch" id="gt-pause" ${r.paused ? 'checked' : ''}><span class="switch" aria-hidden="true"></span>${t('gauntlet_pause')}</label>
+        <button type="button" class="gauntlet__quit" id="gt-quit">${_ICON_DOOR}<span>${t('gauntlet_quit')}</span></button>
       </div>
     </section>
-    <div class="endless__actions">
-      ${res ? `<p class="endless__result endless__result--${res.hit ? 'hit' : 'miss'}" role="status">${
-        res.hit ? `${t('endless_hit')} +${res.pts} <small>${fmtMult(res.mult)}</small>` : (res.blocked ? t('endless_blocked') : t('endless_miss')) + (res.swordLost ? ` <small>${t('endless_sword_lost')}</small>` : '')}</p>
-        ${isChoosing(r) ? '' : `<button class="btn endless__next" id="el-next"><span>${t(r.lives > 0 ? 'endless_next' : 'endless_see_result')}</span></button>`}` : ''}
+    <div class="gauntlet__actions">
+      ${res ? `<p class="gauntlet__result gauntlet__result--${res.hit ? 'hit' : 'miss'}" role="status">${
+        res.hit ? `${t('gauntlet_hit')} +${res.pts} <small>${fmtMult(res.mult)}</small>` : (res.blocked ? t('gauntlet_blocked') : t('gauntlet_miss')) + (res.swordLost ? ` <small>${t('gauntlet_sword_lost')}</small>` : '')}</p>
+        ${isChoosing(r) ? '' : `<button class="btn gauntlet__next" id="gt-next"><span>${t(r.lives > 0 ? 'gauntlet_next' : 'gauntlet_see_result')}</span></button>`}` : ''}
     </div>`;
 
   renderSongHeader();
   renderStyle();
-  $root.querySelectorAll('.cover-item').forEach(b => b.addEventListener('click', () => guess(cur.covers[b.dataset.i])));
-  $root.querySelectorAll('.endless-choice').forEach(b => b.addEventListener('click', () => chooseChest(b.dataset.option)));
-  document.getElementById('el-song')?.addEventListener('click', togglePlayback);
-  document.getElementById('el-next')?.addEventListener('click', advance);
-  document.getElementById('el-pause').addEventListener('change', togglePause);
-  document.getElementById('el-quit').addEventListener('click', quitRun);
+  $root.querySelectorAll('.cover-item').forEach(b => b.addEventListener('click', e => guess(cur.covers[b.dataset.i], e.detail ? { x: e.clientX, y: e.clientY } : centerOf(b))));
+  $root.querySelectorAll('.gauntlet-choice').forEach(b => b.addEventListener('click', () => chooseChest(b.dataset.option)));
+  document.getElementById('gt-song')?.addEventListener('click', togglePlayback);
+  document.getElementById('gt-next')?.addEventListener('click', advance);
+  document.getElementById('gt-pause').addEventListener('change', togglePause);
+  document.getElementById('gt-quit').addEventListener('click', quitRun);
 }
 
-// Cofre abierto: dos cartas a elegir, encima de las portadas
+const centerOf = el => { const b = el.getBoundingClientRect(); return { x: b.x + b.width / 2, y: b.y + b.height / 2 }; };
+
+function mountHud() {
+  $root.innerHTML = `
+    <section class="gauntlet__hud" id="gt-style">
+      <div class="gauntlet__top">
+        <div id="gt-lives"></div>
+        <div class="gauntlet__rank"><div class="gauntlet__vinyl" aria-hidden="true">${img('vinyl')}</div><div class="gauntlet__letter" id="gt-rank"></div></div>
+        <div id="gt-points"></div>
+        <div class="gauntlet__items" id="gt-items"></div>
+      </div>
+      <div class="gauntlet__rows">
+        <div class="gauntlet__side" id="gt-prev" aria-hidden="true"></div>
+        <div class="gauntlet__bar"><i></i></div>
+        <div class="gauntlet__side" id="gt-following" aria-hidden="true"></div>
+      </div>
+      <div class="gauntlet__rows" id="gt-streak"></div>
+    </section>
+    <div class="gauntlet__body" id="gt-body"></div>`;
+  if (!calm.matches) _spin = $root.querySelector('.gauntlet__vinyl img').animate({ rotate: ['0deg', '360deg'] }, { duration: 10000, iterations: Infinity });
+}
+
+// Cofre abierto: las cartas a elegir, encima de las portadas
 function chestHTML(r) {
-  const text = o => t(`endless_${o}_desc`).replace('{n}', o === 'sword' ? Math.round((EL.swordGain - 1) * 100) : EL.chestPoints);
-  return `<div class="endless-chest" role="group" aria-label="${t('endless_chest')}" style="--wait:${r.chestDelay}s">
-    <div class="endless-chest__box" aria-hidden="true">${img('chest', 'endless-chest__closed')}${img('chest-open', 'endless-chest__open')}</div>
-    <strong>${t('endless_chest')}</strong>
-    <div class="endless-chest__options">${chestOptions(r).map(o => `<button type="button" class="endless-choice endless-choice--${o}" data-option="${o}">
-      ${img(o)}<div><b>${t('endless_' + o)}</b><span>${text(o)}</span></div></button>`).join('')}</div></div>`;
+  const held = ['sword', 'shield'].filter(k => r[k]).map(k => t('gauntlet_' + k).toLowerCase());
+  const list = new Intl.ListFormat(document.documentElement.lang).format(held);
+  const text = o => t(`gauntlet_${o}_desc`).replace('{n}', o === 'sword' ? Math.round((GT.swordGain - 1) * 100) : GT.chestPoints).replace('{item}', list);
+  return `<div class="gauntlet-chest" role="group" aria-label="${t('gauntlet_chest')}" style="--wait:${r.chestDelay}s">
+    <div class="gauntlet-chest__box" aria-hidden="true">${img('chest', 'gauntlet-chest__closed')}${img('chest-open', 'gauntlet-chest__open')}</div>
+    <strong>${t('gauntlet_chest')}</strong>
+    <div class="gauntlet-chest__options">${chestOptions(r).map(o => `<button type="button" class="gauntlet-choice gauntlet-choice--${o}" data-option="${o}">
+      ${img(o)}<div><b>${t('gauntlet_' + o)}</b><span>${text(o)}</span></div></button>`).join('')}</div></div>`;
 }
 
 // Racha: una marca por acierto seguido hasta el próximo cofre, que se va aclarando
 function streakHTML(r) {
-  const done = r.result?.chest ? EL.chestEvery : r.streak % EL.chestEvery;
-  const left = EL.chestEvery - done;
-  const text = !left ? t('endless_chest') : t(left === 1 ? 'endless_chest_in_one' : 'endless_chest_in').replace('{n}', left);
-  return `<div class="endless__streak">${t('endless_streak')} <strong>${r.streak}</strong></div>
-    <div class="endless__pips" aria-hidden="true">${Array.from({ length: EL.chestEvery }, (_, i) => `<i${i < done ? ' class="on"' : ''}></i>`).join('')}</div>
-    <div class="endless__goal${left ? '' : ' endless__goal--on'}" role="img" aria-label="${text}" title="${text}" style="--near:${done / EL.chestEvery}">${img(left ? 'chest' : 'chest-open')}</div>`;
+  const done = r.result?.chest ? GT.chestEvery : r.streak % GT.chestEvery;
+  const left = GT.chestEvery - done;
+  const text = !left ? t('gauntlet_chest') : t(left === 1 ? 'gauntlet_chest_in_one' : 'gauntlet_chest_in').replace('{n}', left);
+  return `<div class="gauntlet__streak">${t('gauntlet_streak')} <strong>${r.streak}</strong></div>
+    <div class="gauntlet__pips" aria-hidden="true">${Array.from({ length: GT.chestEvery }, (_, i) => `<i${i < done ? ' class="on"' : ''}></i>`).join('')}</div>
+    <div class="gauntlet__goal${left ? '' : ' gauntlet__goal--on'}" role="img" aria-label="${text}" title="${text}" style="--near:${done / GT.chestEvery}">${img(left ? 'chest' : 'chest-open')}</div>`;
 }
 
 function renderSongHeader() {
-  const el = document.getElementById('el-song'), r = run;
+  const el = document.getElementById('gt-song'), r = run;
   if (!el || !r?.cur) return;
   const track = r.cur.game.tracks[r.cur.trackIndex];
   const hint  = r.pick
@@ -565,23 +596,44 @@ function renderSongHeader() {
     <span class="col__track-hint">${hint}</span>${r.playing ? '<span class="col__eq" aria-hidden="true"><i></i><i></i><i></i><i></i></span>' : ''}`;
 }
 
+const calm = matchMedia('(prefers-reduced-motion: reduce)');
+let _spin = null;   // giro del vinilo
+
+// Cambia la letra de un hueco. dir: 1 al subir (sale por la izquierda y la nueva entra por la derecha), -1 al bajar
+function swapRank(box, i, dir) {
+  const old = [...box.children], el = document.createElement('span'), rank = GT_RANKS[i];
+  if (rank) el.innerHTML = `<img src="${rankImg(i)}" alt="${rank.id}" decoding="sync"><i style="mask-image:url('${rankImg(i)}')"></i>`;
+  if (!dir || calm.matches) return box.replaceChildren(el);
+  box.append(el);
+  const away = side => ({ transform: `translateX(${side * 50}%)`, opacity: 0 }), time = { duration: 260, easing: 'cubic-bezier(0.2, 0.8, 0.3, 1)' };
+  el.animate([away(dir), { transform: 'none', opacity: 1 }], time);
+  old.forEach(o => { o.animate(away(-dir), { ...time, fill: 'forwards' }).onfinish = () => o.remove(); });
+}
+
 function renderStyle() {
-  const el = document.getElementById('el-style');
+  const el = document.getElementById('gt-style');
   if (!el || !run) return;
-  const i = rankIndex(run.style), rank = EL_RANKS[i];
+  const i = rankIndex(run.style), rank = GT_RANKS[i], last = el._style ?? run.style, from = rankIndex(last);
   if (el.dataset.rank !== rank.id) {
+    const dir = el.dataset.rank ? Math.sign(i - from) : 0;
     el.dataset.rank = rank.id;
-    const big = el.querySelector('.endless__rank'), src = rankImg(i);
-    big.firstElementChild.src = src;
-    big.firstElementChild.alt = rank.id;
-    big.lastElementChild.style.maskImage = `url("${src}")`;   // el destello de las S, recortado a la letra
+    swapRank(document.getElementById('gt-rank'), i, dir);
     // A los lados de la barra, el rango anterior y el siguiente
-    const side = n => EL_RANKS[n] ? `<img src="${rankImg(n)}" alt="" decoding="sync">` : '';
-    document.getElementById('el-prev').innerHTML = side(i - 1);
-    document.getElementById('el-following').innerHTML = side(i + 1);
-    el.querySelector('.endless__mult').textContent = fmtMult(rank.mult);
+    swapRank(document.getElementById('gt-prev'), i - 1, dir);
+    swapRank(document.getElementById('gt-following'), i + 1, dir);
+    _spin?.updatePlaybackRate(10 / rank.spin);
   }
-  el.querySelector('.endless__bar i').style.transform = `scaleX(${Math.min(1, (run.style - i * 100) / 100)})`;
+  el.querySelector('.gauntlet__mult').textContent = fmtMult(rank.mult);
+
+  const bar = el.querySelector('.gauntlet__bar i'), scale = (style, n) => `scaleX(${Math.min(1, (style - n * 100) / 100)})`;
+  bar.style.transform = scale(run.style, i);
+  el._style = run.style;
+  // Los saltos (acierto o fallo) se recorren deprisa; al cambiar de rango, la barra se llena o se vacía y sigue en el nuevo
+  if (Math.abs(run.style - last) < 3 || calm.matches) return;
+  const start = { transform: scale(last, from) }, end = { transform: scale(run.style, i) }, up = i > from;
+  const steps = i === from ? [start, end]
+    : [start, { transform: `scaleX(${up ? 1 : 0})`, offset: 0.5 }, { transform: `scaleX(${up ? 0 : 1})`, offset: 0.5 }, end];
+  bar.animate(steps, { duration: i === from ? 200 : 320, easing: 'ease-out' });
 }
 
 function renderEnd() {
@@ -589,24 +641,24 @@ function renderEnd() {
   const avg = arr => arr.reduce((s, x) => s + x, 0) / arr.length;
   const num = n => n.toLocaleString(document.documentElement.lang, { maximumFractionDigits: 2 });
   const box = (key, val) => `<div class="stat-box"><span class="stat-box__val">${val}</span><span class="stat-box__lbl">${t(key)}</span></div>`;
-  $root.innerHTML = `<section class="endless__panel endless__panel--end">
-    <h1 class="endless__title">${t(r.quitted ? 'endless_quitted' : 'endless_over')}</h1>
-    ${r.note ? `<p class="endless__text endless__text--error">${r.note}</p>` : ''}
-    <p class="endless__total">${fmtNum(r.points)} <span>${t('endless_points')}</span></p>
-    <div class="endless__boxes">
-      ${box('endless_hits', r.hits)}${box('endless_best_streak', r.bestStreak)}${box('endless_max_rank', `<img src="${rankImg(r.maxRank)}" alt="${EL_RANKS[r.maxRank].id}">`)}
-      ${box('endless_avg_mult', r.hits ? '×' + num(r.multSum / r.hits) : '–')}${box('endless_avg_time', r.times.length ? num(avg(r.times)) + ' s' : '–')}${box('endless_chests', r.chests)}
+  $root.innerHTML = `<section class="gauntlet__panel gauntlet__panel--end">
+    <h1 class="gauntlet__title">${t(r.quitted ? 'gauntlet_quitted' : 'gauntlet_over')}</h1>
+    ${r.note ? `<p class="gauntlet__text gauntlet__text--error">${r.note}</p>` : ''}
+    <p class="gauntlet__total">${fmtNum(r.points)} <span>${t('gauntlet_points')}</span></p>
+    <div class="gauntlet__boxes">
+      ${box('gauntlet_hits', r.hits)}${box('gauntlet_best_streak', r.bestStreak)}${box('gauntlet_max_rank', `<img src="${rankImg(r.maxRank)}" alt="${GT_RANKS[r.maxRank].id}">`)}
+      ${box('gauntlet_avg_mult', r.hits ? '×' + num(r.multSum / r.hits) : '–')}${box('gauntlet_avg_time', r.times.length ? num(avg(r.times)) + ' s' : '–')}${box('gauntlet_chests', r.chests)}
     </div>
-    ${r.chests ? `<p class="endless__keys">${t('endless_chosen')}: ${Object.entries(r.chosen).filter(([, n]) => n).map(([o, n]) => `${t('endless_' + o)} ×${n}`).join(' · ') || '–'}</p>` : ''}
-    ${r.swapped ? `<p class="endless__keys">${t('endless_swapped').replace('{n}', r.swapped)}</p>` : ''}
-    ${ticketHTML('endless_again')}</section>`;
+    ${r.chests ? `<p class="gauntlet__keys">${t('gauntlet_chosen')}: ${Object.entries(r.chosen).filter(([, n]) => n).map(([o, n]) => `${t('gauntlet_' + o)} ×${n}`).join(' · ') || '–'}</p>` : ''}
+    ${r.swapped ? `<p class="gauntlet__keys">${t('gauntlet_swapped').replace('{n}', r.swapped)}</p>` : ''}
+    ${ticketHTML('gauntlet_again')}</section>`;
   bindTicket();
 }
 
 // ─── Arranque ─────────────────────────────────────────────────────────────────
 
 async function loadReserve() {
-  const data = await _apiFetch('/endless/ready');
+  const data = await _apiFetch('/gauntlet/ready');
   const ready = new Set(Array.isArray(data?.clips) ? data.clips : []);
   reserve = [];
   if (!ready.size) return;
@@ -626,7 +678,7 @@ document.addEventListener('keydown', e => {
     return;
   }
   if (document.querySelector('#cc-ok, .modal--open') || e.target.matches('input, a, button:not(.cover-item, .play-btn)')) return;
-  if (/^[1-4]$/.test(e.key) && run.cur)  { guess(run.cur.covers[e.key - 1]); }
+  if (/^[1-4]$/.test(e.key) && run.cur)  { const i = e.key - 1; guess(run.cur.covers[i], centerOf($root.querySelectorAll('.cover-item')[i])); }
   else if (e.key === ' ')                { e.preventDefault(); togglePlayback(); }
   else if (e.key === 'Enter' && run.pick) { e.preventDefault(); advance(); }
 });
