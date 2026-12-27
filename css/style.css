@@ -3287,52 +3287,98 @@ body.theme--light .legal-page a { color: #4a6c10; }
 .endless__rules strong { color: #ddd9cf; font-weight: 600; }
 .endless__keys { font-size: 12px; color: #7a7a88; text-align: center; margin-top: 16px; }
 .endless__cta { background: #b8e030; color: #16171a; --k-e: #5e7413; --k-hl: rgba(255,255,255,0.45); }
-.endless__panel--end .endless__cta { margin-top: 18px; }
+.endless__tickets { display: flex; align-items: center; justify-content: center; gap: 6px; font-size: 14px; color: #a0a0aa; margin: 18px 0 10px; }
+.endless__tickets strong { color: #ddd9cf; font-size: 17px; line-height: 1; }
+.endless__tickets svg { width: 20px; height: 20px; color: #d4a84b; }
+.endless__cost { display: inline-flex; align-items: center; gap: 3px; margin-left: 10px; opacity: 0.75; }
+.endless__cost svg { width: 18px; height: 18px; }
+.endless__no-tickets { margin: 12px 0 0; }
+.endless__cta--denied { animation: endless-denied 0.3s; }
+.endless__cta--used .endless__cost { animation: endless-spent 0.4s ease-in both; }
+@keyframes endless-denied { 25%, 75% { transform: translateX(-4px); } 50% { transform: translateX(4px); } }
+@keyframes endless-spent { to { transform: translateY(-14px) rotate(8deg); opacity: 0; } }
 .endless__prep { height: 10px; border-radius: 5px; background: var(--well-bg); box-shadow: var(--well-shadow); overflow: hidden; }
 .endless__prep i { display: block; height: 100%; width: 0; background: #b8e030; transition: width 0.3s; }
 
-/* Marcador: vidas y escudo, datos de la run y barra de estilo */
-.endless__hud { padding: 10px 12px 12px; display: grid; grid-template-columns: auto 1fr; gap: 10px 16px; align-items: center; }
-.endless__lives { display: flex; align-items: center; gap: 4px; }
-.endless__lives svg { width: 22px; height: 22px; display: block; }
+/* Marcador: vidas, rango y puntos; debajo, la barra de estilo entre el rango anterior y el siguiente; y la racha hasta el cofre */
+.endless__hud { padding: 10px 14px 12px; display: grid; gap: 8px; --rank: #8b939c; }
+.endless__hud[data-rank="C"]   { --rank: #a9bccb; }
+.endless__hud[data-rank="B"]   { --rank: #3fa88c; }
+.endless__hud[data-rank="A"]   { --rank: #9ad71c; }
+.endless__hud[data-rank="S"]   { --rank: #ecca1e; }
+.endless__hud[data-rank="SS"]  { --rank: #f0a01c; }
+.endless__hud[data-rank="SSS"] { --rank: #ee6a1a; }
+.endless__top { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 10px; }
+.endless__lives { display: flex; align-items: center; gap: 8px; }
+.endless__lives svg { width: 32px; height: 32px; display: block; }
 .endless__heart { color: #e04848; }
 .endless__heart--lost { color: #33343d; }
-.endless__shield { margin-left: 5px; color: #33343d; }
+.endless__rank { position: relative; width: 126px; height: 58px; }
+.endless__rank img { display: block; width: 100%; height: 100%; object-fit: contain; }
+.endless__points { display: flex; align-items: center; gap: 9px; font-family: 'Barlow Condensed', sans-serif; }
+.endless__points strong { font-size: 38px; font-weight: 800; line-height: 1; font-variant-numeric: tabular-nums; }
+.endless__points span { display: block; font-size: 14px; line-height: 1.1; color: #8a8a96; }
+.endless__mult { font-size: 18px; font-weight: 700; line-height: 1.1; color: var(--ink); }
+
+.endless__rows { display: grid; grid-template-columns: auto 58px 1fr 58px; align-items: center; gap: 8px 10px; }
+.endless__items { display: flex; gap: 8px; }
+.endless__items svg { width: 22px; height: 22px; display: block; }
+.endless__shield, .endless__sword { color: #33343d; }
 .endless__shield--on { color: #6fb8f0; filter: drop-shadow(0 0 5px rgba(111,184,240,0.6)); }
-.endless__shield--break { animation: endless-break 0.7s ease-out both; }
-.endless__sword { color: #33343d; }
 .endless__sword--on { color: #f0c040; filter: drop-shadow(0 0 5px rgba(240,192,64,0.6)); }
-.endless__sword--break { animation: endless-sword-break 0.7s ease-out both; }
-@keyframes endless-sword-break { 0% { color: #fff; transform: scale(1.7); } 30% { color: #f0c040; transform: scale(1.3) rotate(24deg); } 100% { color: #33343d; transform: none; } }
-@keyframes endless-break { 0% { color: #fff; transform: scale(1.7); } 30% { color: #6fb8f0; transform: scale(1.3) rotate(-14deg); } 100% { color: #33343d; transform: none; } }
-.endless__stats { display: flex; justify-content: flex-end; gap: 20px; }
-.endless__stat { text-align: right; font-family: 'Barlow Condensed', sans-serif; }
-.endless__stat span { display: block; font-size: 12px; color: #8a8a96; }
-.endless__stat strong { font-size: 22px; line-height: 1; font-variant-numeric: tabular-nums; }
+.endless__side { height: 28px; opacity: 0.5; }
+.endless__side img { display: block; width: 100%; height: 100%; object-fit: contain; }
+.endless__bar { height: 16px; border-radius: 8px; background: var(--well-bg); box-shadow: var(--well-shadow); overflow: hidden; }
+.endless__bar i { display: block; height: 100%; background: linear-gradient(rgba(255,255,255,0.22), transparent 55%, rgba(0,0,0,0.16)) var(--rank); transform-origin: left; }
+.endless__hud--sword .endless__bar { outline: 2px solid #f0c040; outline-offset: 2px; }
 
-.endless__style { --rank: #8a8a96; grid-column: 1 / -1; display: flex; align-items: center; gap: 12px; }
-.endless__style[data-rank="C"]   { --rank: #5a9bd8; }
-.endless__style[data-rank="B"]   { --rank: #4fc08a; }
-.endless__style[data-rank="A"]   { --rank: #b8e030; }
-.endless__style[data-rank="S"]   { --rank: #f0c040; }
-.endless__style[data-rank="SS"]  { --rank: #f08030; }
-.endless__style[data-rank="SSS"] { --rank: #f04860; }
-.endless__rank { font-family: 'Barlow Condensed', sans-serif; font-size: 36px; font-weight: 800; line-height: 1; min-width: 56px; text-align: center; color: var(--rank); }
-.endless__bar { flex: 1; height: 14px; border-radius: 7px; background: var(--well-bg); box-shadow: var(--well-shadow); overflow: hidden; }
-.endless__bar i { display: block; height: 100%; background: var(--rank); transform-origin: left; }
-.endless__style--sword .endless__bar { outline: 2px solid #f0c040; outline-offset: 1px; }
-.endless__mult { font-family: 'Barlow Condensed', sans-serif; font-size: 20px; font-weight: 700; min-width: 44px; text-align: right; color: var(--rank); }
+.endless__streak { grid-column: 1 / 3; text-align: right; white-space: nowrap; font-family: 'Barlow Condensed', sans-serif; font-size: 16px; color: #8a8a96; }
+.endless__streak strong { margin-left: 4px; font-size: 22px; line-height: 1; color: #ddd9cf; font-variant-numeric: tabular-nums; }
+.endless__pips { display: flex; gap: 3px; }
+.endless__pips i { flex: 1; height: 6px; border-radius: 2px; background: #33343d; }
+.endless__pips i.on { background: #d4a84b; }
+.endless__goal { height: 30px; opacity: calc(0.25 + 0.75 * var(--near)); }
+.endless__goal img { display: block; height: 38px; margin: -8px auto 0; }
+.endless__goal--on { filter: drop-shadow(0 0 6px rgba(240,200,104,0.7)); }
 
-/* Lo que falta para el cofre: una marca por acierto seguido */
-.endless__chest-meter { grid-column: 1 / -1; display: flex; align-items: center; gap: 12px; font-size: 13px; color: #8a8a96; }
-.endless__chest-meter span { white-space: nowrap; font-variant-numeric: tabular-nums; }
-.endless__chest-meter div { flex: 1; display: flex; gap: 3px; }
-.endless__chest-meter i { flex: 1; height: 5px; border-radius: 2px; background: #33343d; }
-.endless__chest-meter i.on { background: #d4a84b; }
-.endless__chest-meter--near span { color: #f0c868; }
-body.theme--light .endless__chest-meter { color: #62626e; }
-body.theme--light .endless__chest-meter i:not(.on) { background: #c4c1b8; }
-body.theme--light .endless__chest-meter--near span { color: #7a5410; }
+/* Al gastarse: el corazón rebota y cae; el escudo y la espada se amplían y desaparecen */
+.endless__heart, .endless__shield, .endless__sword { position: relative; }
+.endless__ghost { position: absolute; inset: 0; z-index: 1; pointer-events: none; }
+.endless__ghost--heart  { color: #e04848; animation: endless-fall 0.9s both; }
+.endless__ghost--shield { color: #6fb8f0; animation: endless-burst 0.45s ease-out both; }
+.endless__ghost--sword  { color: #f0c040; animation: endless-burst 0.45s ease-out both; }
+@keyframes endless-fall {
+  0%   { transform: none; animation-timing-function: cubic-bezier(0.2, 0.7, 0.4, 1); }
+  30%  { transform: translateY(-11px) rotate(-6deg); opacity: 1; animation-timing-function: cubic-bezier(0.6, 0, 0.9, 0.5); }
+  100% { transform: translateY(42px) rotate(14deg); opacity: 0; }
+}
+/* Recompensa del cofre recién elegida: cae en su sitio del marcador */
+.endless__gain { animation: endless-gain 0.5s cubic-bezier(0.3, 1.5, 0.5, 1) both; }
+.endless__gain--points { transform-origin: left; }
+.endless__gain--points strong { animation: endless-gain-points 1.2s both; }
+@keyframes endless-gain { from { opacity: 0; transform: scale(2.4); } }
+.endless__gain--points { animation-name: endless-gain-stat; }
+@keyframes endless-gain-stat { from { transform: scale(1.35); } }
+@keyframes endless-gain-points { from { color: #b8e030; } }
+@keyframes endless-burst { from { opacity: 1; } to { opacity: 0; transform: scale(2.6); } }
+
+/* La letra late más cuanto más alto es el rango (D no late), y las S además brillan */
+.endless__hud { --beat: 1; --beat-time: 1.8s; --ink: var(--rank); }
+.endless__hud[data-rank="C"]   { --beat: 1.02; }
+.endless__hud[data-rank="B"]   { --beat: 1.035; --beat-time: 1.6s; }
+.endless__hud[data-rank="A"]   { --beat: 1.05; --beat-time: 1.4s; }
+.endless__hud[data-rank="S"]   { --beat: 1.07; --beat-time: 1.2s; --glow: 5px; }
+.endless__hud[data-rank="SS"]  { --beat: 1.085; --beat-time: 1.05s; --glow: 8px; }
+.endless__hud[data-rank="SSS"] { --beat: 1.1; --beat-time: 0.9s; --glow: 12px; }
+.endless__rank { animation: endless-beat var(--beat-time) ease-in-out infinite; }
+@keyframes endless-beat { 0%, 45%, 100% { transform: none; } 18% { transform: scale(var(--beat)); } }
+.endless__hud[data-rank^="S"] .endless__rank { filter: drop-shadow(0 0 var(--glow) color-mix(in srgb, var(--rank) 55%, transparent)); }
+.endless__hud[data-rank^="S"] .endless__rank i {
+  position: absolute; inset: 0; mask: center / contain no-repeat;
+  background: linear-gradient(110deg, transparent 44%, rgba(255,255,255,0.8) 50%, transparent 56%) 100% 0 / 300% 100%;
+  animation: endless-shine 2.8s linear infinite;
+}
+@keyframes endless-shine { 0%, 40% { background-position: 100% 0; } 100% { background-position: 0 0; } }
 
 /* Se responde con un solo toque, sin modal: los nombres se ven siempre */
 .endless__round .cover-item { width: 100%; font-family: inherit; }
@@ -3340,7 +3386,17 @@ body.theme--light .endless__chest-meter--near span { color: #7a5410; }
 .endless__round .cover-item__label { opacity: 1; }
 .endless__wait { min-height: 240px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; }
 
-.endless__actions { min-height: 108px; }
+/* Pie de la ronda: número, pausa y abandonar */
+.endless__foot { display: flex; align-items: center; gap: 18px; padding: 9px 6px 4px; font-size: 13px; color: #8a8a96; }
+.endless__round-num { font-family: 'Barlow Condensed', sans-serif; font-size: 16px; white-space: nowrap; }
+.endless__round-num strong { margin-left: 2px; font-size: 22px; line-height: 1; color: #ddd9cf; font-variant-numeric: tabular-nums; }
+.endless__pause { position: relative; display: inline-flex; align-items: center; gap: 8px; cursor: pointer; user-select: none; }
+.endless__quit { margin-left: auto; display: inline-flex; align-items: center; gap: 6px; color: inherit; font-size: inherit; cursor: pointer; }
+.endless__quit svg { width: 20px; height: 20px; }
+.endless__quit:hover { color: #f06060; }
+.endless__pause:hover { color: #ddd9cf; }
+
+.endless__actions { min-height: 82px; }
 .endless__result { font-family: 'Barlow Condensed', sans-serif; font-size: 24px; font-weight: 800; text-align: center; margin-bottom: 8px; }
 .endless__result--hit  { color: #b8e030; }
 .endless__result--miss { color: #f06060; }
@@ -3353,53 +3409,87 @@ body.theme--light .endless__chest-meter--near span { color: #7a5410; }
   animation: endless-next var(--next-ms, 2500ms) linear both;
 }
 @keyframes endless-next { from { transform: scaleX(0); } }
-.endless__tools { display: flex; justify-content: space-between; margin-top: 14px; font-size: 13px; color: #8a8a96; }
-.endless__tools label { display: flex; align-items: center; gap: 6px; cursor: pointer; }
-.endless__tools input { accent-color: #b8e030; }
-.endless__tools button { color: inherit; font-size: inherit; text-decoration: underline; }
-
+/* El cofre se pone encima de la canción y las portadas; si necesita más alto, el hueco crece */
+.endless__stage { display: grid; }
+.endless__stage > * { grid-area: 1 / 1; min-width: 0; }
 .endless-chest {
-  position: absolute; inset: 0; z-index: 2; border-radius: inherit; background: rgba(14,14,18,0.86);
+  position: relative; z-index: 2; border-radius: 8px; background: rgba(14,14,18,0.9);
   display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; text-align: center;
   padding: 10px; animation: endless-fade 0.2s both;
 }
 .endless-chest strong { font-family: 'Barlow Condensed', sans-serif; font-size: 24px; color: #f0c868; }
-.endless-chest__options { display: flex; gap: 10px; width: 100%; max-width: 440px; margin-top: 4px; }
+.endless-chest__options { display: flex; gap: 10px; width: 100%; max-width: 600px; margin-top: 4px; }
 .endless-choice {
-  --c: #f0c040; flex: 1; display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 10px 8px 12px;
-  border-radius: 10px; background: #2a2b33; border: 2px solid transparent; color: #ddd9cf; font-family: inherit; text-align: center; cursor: pointer;
+  --c: #f0c040; flex: 1; display: flex; align-items: center; gap: 12px; padding: 10px 12px;
+  border-radius: 10px; background: #2a2b33; border: 2px solid transparent; color: #ddd9cf; font-family: inherit; text-align: left; cursor: pointer;
 }
 .endless-choice--shield { --c: #6fb8f0; }
 .endless-choice--points { --c: #b8e030; }
 .endless-choice:is(:hover, :focus-visible) { border-color: var(--c); outline: none; }
-.endless-choice svg { width: 30px; height: 30px; color: var(--c); }
-.endless-choice b { font-family: 'Barlow Condensed', sans-serif; font-size: 20px; line-height: 1; color: var(--c); }
+.endless-choice img { width: 76px; height: 76px; flex-shrink: 0; transition: transform 0.15s; }
+.endless-choice:is(:hover, :focus-visible) img { transform: scale(1.08) rotate(-3deg); }
+.endless-choice b { display: block; margin-bottom: 4px; font-family: 'Barlow Condensed', sans-serif; font-size: 20px; line-height: 1; color: var(--c); }
 .endless-choice span { font-size: 13px; line-height: 1.35; }
-.endless-chest__svg { width: 80px; overflow: visible; }
-.endless-chest__lid { transform-origin: 6px 26px; animation: endless-lid 0.5s 0.35s cubic-bezier(0.3, 1.6, 0.5, 1) both; }
-.endless-chest__glow { animation: endless-fade 0.4s 0.5s both; }
-@keyframes endless-lid { to { transform: rotate(-24deg); } }
+/* El cofre cerrado tiembla y, con un destello, pasa a abierto. El dibujo cerrado es algo mayor: se escala para que casen las bases */
+.endless-chest__box { --open: calc(var(--wait, 0s) + 0.3s); position: relative; width: 112px; height: 112px; }
+.endless-chest__box img { position: absolute; inset: 0; width: 100%; height: 100%; }
+.endless-chest__closed { scale: 0.913; translate: 2% 0; transform-origin: 50% 100%; animation: endless-shake 0.3s var(--wait, 0s) both, endless-out 0.05s var(--open) both; }
+.endless-chest__open { transform-origin: 50% 100%; animation: endless-open 0.4s var(--open) cubic-bezier(0.3, 1.6, 0.5, 1) both; }
+.endless-chest__box::before {
+  content: ''; position: absolute; inset: -30%; background: radial-gradient(circle, rgba(255,226,122,0.75), transparent 62%);
+  animation: endless-flash 0.9s var(--open) both;
+}
+@keyframes endless-shake { 20%, 60% { transform: rotate(-3deg); } 40%, 80% { transform: rotate(3deg); } }
+@keyframes endless-out { to { opacity: 0; } }
+@keyframes endless-open { 0% { opacity: 0; transform: scale(1, 0.86); } 15% { opacity: 1; } 100% { transform: none; } }
+@keyframes endless-flash { 0% { opacity: 0; transform: scale(0.4); } 25% { opacity: 1; } 100% { opacity: 0.35; transform: none; } }
 @keyframes endless-fade { from { opacity: 0; } }
 
 .endless__total { font-family: 'Barlow Condensed', sans-serif; font-size: 52px; font-weight: 800; line-height: 1; text-align: center; color: #b8e030; margin-bottom: 18px; }
 .endless__total span { font-size: 18px; color: #8a8a96; }
+.endless__boxes .stat-box__val img { display: block; height: 1em; margin: 0 auto; }
 .endless__boxes { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
 
 body.theme--light :is(.endless__panel, .endless__hud) { background: #eceae4; }
 body.theme--light .endless__rules strong { color: #2a2a30; }
-body.theme--light :is(.endless__text, .endless__rules, .endless__stat span, .endless__tools, .endless__keys, .endless__total span) { color: #62626e; }
+body.theme--light :is(.endless__text, .endless__rules, .endless__points span, .endless__streak, .endless__foot, .endless__keys, .endless__total span) { color: #62626e; }
 body.theme--light :is(.endless__heart--lost, .endless__shield:not(.endless__shield--on), .endless__sword:not(.endless__sword--on)) { color: #c4c1b8; }
 body.theme--light :is(.endless__total, .endless__result--hit) { color: #4a6c10; }
 body.theme--light :is(.endless__text--error, .endless__result--miss) { color: #b02020; }
 body.theme--light .endless__next { background: #d6d3cb; color: #3c5a0c; }
-body.theme--light :is(.endless__rank, .endless__mult) { color: color-mix(in srgb, var(--rank) 62%, #000); }
+body.theme--light .endless__hud { --ink: color-mix(in srgb, var(--rank) 55%, #000); }
+body.theme--light .endless__pips i:not(.on) { background: #c4c1b8; }
+body.theme--light :is(.endless__streak, .endless__round-num) strong { color: #1e1d28; }
+body.theme--light .endless__pause:hover { color: #1e1d28; }
+body.theme--light .endless__quit:hover { color: #b02020; }
+body.theme--light .endless__tickets { color: #62626e; }
+body.theme--light .endless__tickets strong { color: #2a2a30; }
+body.theme--light .endless__tickets svg { color: #7a5410; }
 @media (max-width: 520px) {
-  .endless__stats { gap: 12px; }
+  .endless__hud { padding: 9px 10px 10px; gap: 6px; }
+  .endless__top { gap: 6px; }
+  .endless__lives { gap: 4px; }
+  .endless__lives svg { width: 25px; height: 25px; }
+  .endless__rank { width: 96px; height: 44px; }
+  .endless__points { gap: 6px; }
+  .endless__points strong { font-size: 28px; }
+  .endless__points span { font-size: 12px; }
+  .endless__mult { font-size: 15px; }
+  .endless__rows { grid-template-columns: auto 40px 1fr 40px; gap: 5px 7px; }
+  .endless__items { gap: 4px; }
+  .endless__items svg { width: 20px; height: 20px; }
+  .endless__side { height: 20px; }
+  .endless__goal { height: 24px; }
+  .endless__goal img { height: 32px; }
+  .endless__foot { gap: 12px; font-size: 12px; }
+  .endless-choice { flex-direction: column; gap: 4px; padding: 8px 8px 10px; text-align: center; }
+  .endless-choice img { width: 64px; height: 64px; }
+  .endless-chest__box { width: 96px; height: 96px; }
   .endless__round .covers-grid { grid-template-columns: repeat(2, 1fr); margin: 0 auto;
     /* Que quepa todo sin desplazar la página, según lo alta que sea la pantalla */
     max-width: clamp(220px, (100dvh - 510px) / 1.4, 330px); }
-  .endless__tools { justify-content: center; gap: 22px; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .endless-chest, .endless-chest__lid, .endless-chest__glow, .endless__shield--break, .endless__sword--break { animation-duration: 0.01s; animation-delay: 0s; }
+  .endless-chest, .endless-chest__box::before, .endless-chest__box img, .endless__ghost, .endless__gain, .endless__cta--denied, .endless__cta--used .endless__cost { animation-duration: 0.01s; animation-delay: 0s; }
+  .endless__rank, .endless__hud[data-rank^="S"] .endless__rank i { animation: none; }
 }
