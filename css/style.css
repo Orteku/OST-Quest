@@ -3289,9 +3289,9 @@ body.theme--light .legal-page a { color: #4a6c10; }
 .gauntlet__cta { background: #b8e030; color: #16171a; --k-e: #5e7413; --k-hl: rgba(255,255,255,0.45); }
 .gauntlet__tickets { display: flex; align-items: center; justify-content: center; gap: 6px; font-size: 14px; color: #a0a0aa; margin: 18px 0 10px; }
 .gauntlet__tickets strong { color: #ddd9cf; font-size: 17px; line-height: 1; }
-.gauntlet__tickets img { width: 38px; height: auto; }
-.gauntlet__cost { display: inline-flex; align-items: center; gap: 5px; margin-left: 10px; }
-.gauntlet__cost img { width: 30px; height: auto; margin: -6px 0; }
+.gauntlet__tickets img { width: 20px; height: auto; }
+.gauntlet__cost { display: inline-flex; align-items: center; gap: 3px; margin-left: 10px; }
+.gauntlet__cost img { width: 18px; height: auto; }
 .gauntlet__no-tickets { margin: 12px 0 0; }
 .gauntlet__cta--denied { animation: gauntlet-denied 0.3s; }
 .gauntlet__cta--used .gauntlet__cost { animation: gauntlet-spent 0.4s ease-in both; }
