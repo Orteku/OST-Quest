@@ -448,14 +448,13 @@ function endRun(quitted, note = '') {
 const _ICON_HEART  = `<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 21C5 15.5 2 12 2 8a5.2 5.2 0 0 1 10-2 5.2 5.2 0 0 1 10 2c0 4-3 7.5-10 13z"/></svg>`;
 const _ICON_SHIELD = `<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2l8 3v6c0 5.5-3.5 9-8 11-4.5-2-8-5.5-8-11V5z"/></svg>`;
 const _ICON_SWORD  = `<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M22 2l-1 5.5L11.5 17 7 12.5 16.5 3z"/><path d="M4.6 11.7l7.7 7.7-1.7 1.7-2.6-2.6L4.5 22 2 19.5 5.5 16l-2.6-2.6z"/></svg>`;
-const _ICON_TICKET = `<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path fill-rule="evenodd" d="M3 5h18a1 1 0 0 1 1 1v3.5a2.5 2.5 0 0 0 0 5V18a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1v-3.5a2.5 2.5 0 0 0 0-5V6a1 1 0 0 1 1-1zm11.2 2.5v2h1.6v-2zm0 3.5v2h1.6v-2zm0 3.5v2h1.6v-2z"/></svg>`;
 const _ICON_DOOR = `<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path fill-rule="evenodd" d="M4 3.5a1 1 0 0 1 1-1h13a1 1 0 0 1 1 1V20h2v1.8h-6V20h2V4.5h-3V3.5zM4 3.7l8.7 2.2a1 1 0 0 1 .8 1V22.5a.8.8 0 0 1-1 .8L4.8 21.4a1 1 0 0 1-.8-1zM10.3 13.2a1.1 1.3 0 1 0 0 2.6 1.1 1.3 0 0 0 0-2.6z"/></svg>`;
 
 // Imágenes de los rangos, el cofre y las recompensas. Se cargan al entrar para que no aparezcan a trozos
 const GT_IMG  = name => `img/gauntlet/${name}.webp`;
 const rankImg = i => GT_IMG('rank-' + GT_RANKS[i].id.toLowerCase());
 const img     = (name, cls = '') => `<img src="${GT_IMG(name)}" alt="" class="${cls}" decoding="sync">`;
-const _preloaded = [...GT_RANKS.map((_, i) => rankImg(i)), ...['chest', 'chest-open', 'sword', 'shield', 'points', 'vinyl'].map(GT_IMG)]
+const _preloaded = [...GT_RANKS.map((_, i) => rankImg(i)), ...['chest', 'chest-open', 'sword', 'shield', 'points', 'vinyl', 'ticket'].map(GT_IMG)]
   .map(src => Object.assign(new Image(), { src }));
 
 
@@ -480,8 +479,8 @@ function render() {
 
 // Tickets que quedan y botón que gasta uno: sale antes de la primera run y al terminar cada una
 function ticketHTML(key) {
-  return `<p class="gauntlet__tickets">${_ICON_TICKET} ${t('gauntlet_tickets')}: <strong id="gt-tickets">${fmtTickets()}</strong></p>
-    <button class="btn gauntlet__cta" id="gt-start">${t(key)}<span class="gauntlet__cost">−1 ${_ICON_TICKET}</span></button>
+  return `<p class="gauntlet__tickets">${img('ticket')} ${t('gauntlet_tickets')}: <strong id="gt-tickets">${fmtTickets()}</strong></p>
+    <button class="btn gauntlet__cta" id="gt-start">${t(key)}<span class="gauntlet__cost">−1 ${img('ticket')}</span></button>
     <p class="gauntlet__text gauntlet__text--error gauntlet__no-tickets" id="gt-no-tickets" role="alert" hidden>${t('gauntlet_no_tickets')}</p>`;
 }
 function bindTicket() {
