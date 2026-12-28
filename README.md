@@ -115,7 +115,7 @@ pista sigue sin prepararse tras varios intentos (3 si es de hoy, 8 si es de mañ
 `js/assets.js`): si la pista cambia en la base, deja de casar y se usa la original.
 
 **Modo desafío** (`gauntlet.html`, en pruebas, solo rol GM): el navegador prepara 5 rondas por delante y pide cada fragmento a
-`/gauntlet/clip/{juego}/{hash}`. El worker lo corta al momento y lo guarda 7 días en KV (`gauntlet:{hash}`); `/gauntlet/ready` lista los
+`/gauntlet/clip/{juego}/{hash}`. El worker lo corta al momento y guarda una de cada 4 canciones 7 días en KV (`gauntlet:{hash}`, por el límite gratuito de 1 GB y 1000 escrituras al día); `/gauntlet/ready` lista los
 guardados, que sirven para las primeras rondas y de respaldo si las fuentes fallan. Una canción que no carga se cambia por otra.
 
 ### Selección de señuelos (`js/algorithm.js`)

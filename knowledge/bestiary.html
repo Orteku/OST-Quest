@@ -205,6 +205,7 @@
     .link-bad { color: var(--danger); }
     .link-code { display: inline-block; padding: 0 5px; margin-right: 2px; border-radius: 4px; background: rgba(255,102,102,0.14); font-family: ui-monospace, monospace; font-size: 11px; }
     .link-warn { color: #ffe7a0; }
+    .link-pending { color: var(--muted); }
     .pagination-bar { display:flex; align-items:center; gap:8px; padding:6px 12px; background:var(--panel); box-shadow:var(--panel-shadow); border-radius:10px; font-size:13px; }
     #paginationBar2 { margin-top: 16px; }
     .pagination-bar button { padding:4px 10px; font-size:12px; }
@@ -922,9 +923,11 @@
       <button id="searchClear" title="Limpiar búsqueda" style="display:none">✕</button>
       <select id="searchField">
         <option value="all">Todo</option>
+        <option value="id">ID</option>
         <option value="game">Título</option>
         <option value="franchise">Franquicia</option>
         <option value="tracks">Canción</option>
+        <option value="dlc">DLC</option>
         <option value="artist">Artista</option>
         <option value="tags">Tags</option>
         <option value="year">Año</option>
@@ -1558,7 +1561,9 @@
   function searchTexts(item) {
     return {
       all:    `${item.game} ${item.franchise || ""} ${item.developer || ""} ${item.tracks.map(t => `${t.title} ${t.dlc || ""} ${t.mp3Url} ${t.artist} ${(t.tags||[]).join(" ")}`).join(" ")} ${item.cover} ${item.year} ${item.pop} ${(item.tags||[]).join(" ")}`.toLowerCase(),
+      id:     String(item.id),
       game:   item.game.toLowerCase(),
+      dlc:    item.tracks.map(t => t.dlc || "").join(" ").toLowerCase(),
       franchise: String(item.franchise || "").toLowerCase(),
       tracks: item.tracks.map(t => `${t.title} ${t.dlc || ""} ${t.artist}`).join(" ").toLowerCase(),
       tags:   `${(item.tags||[]).join(" ")} ${item.tracks.map(t => (t.tags||[]).join(" ")).join(" ")}`.toLowerCase(),
@@ -1659,6 +1664,7 @@
         if (loadBtn) { loadBtn.textContent = "▶ Cargar"; loadBtn.disabled = false; }
         const noteEl = row.querySelector(`[data-linknote="${trackIdx}"]`);
         if (noteEl) noteEl.outerHTML = linkNoteHtml(track.mp3Url, trackIdx);
+        if (track.mp3Url !== oldAudioUrl) checkPastedUrl(track.mp3Url, index, trackIdx);
         setUrlLink(row.querySelector(`[data-mp3link="${trackIdx}"]`), track.mp3Url, 'abrir MP3');
         _delFromIdx(_audioIdx, oldAudioUrl, index);
         _addToIdx(_audioIdx, track.mp3Url, index);
@@ -1930,9 +1936,15 @@
     } else {
       const field     = $("searchField").value;
       const emptyMode = q === '<empty>';
+      const words = q.split(/\s+/);
+      // ID: exacta ("12" no encuentra el 120); varias separadas por espacios = cualquiera de ellas. En "Todo",
+      // un número también vale como ID y "#12" solo busca la ID
+      const isId = (w, i) => /^#?\d+$/.test(w) && w.replace('#', '') === String(db[i].id);
       _filteredIndices = db.reduce((acc, _, i) => {
         const hay   = (_searchIndex[i]?.[field] || '').trim();
-        const match = emptyMode ? hay === '' : q.split(/\s+/).every(w => hay.includes(w));
+        const match = emptyMode ? hay === ''
+          : field === 'id' ? words.some(w => isId(w, i))
+          : words.every(w => (field === 'all' && isId(w, i)) || (!w.startsWith('#') && hay.includes(w)));
         if (match) acc.push(i);
         return acc;
       }, []);
@@ -2010,12 +2022,14 @@
   // → { code: etiqueta corta (404, Timeout…), text: qué significa }
   function failureInfo(r) {
     const h = r.http, secs = LC_TIMEOUT / 1000;
+    if (h?.format === 'html') return { code: 'HTML', text: 'El enlace da una página web, no el archivo de audio (enlace caducado o página de descarga intermedia)' };
     if (h?.status >= 400) return { code: String(h.status),
       text: HTTP_TEXT[h.status] || (h.status >= 500 ? 'Error del servidor' : 'Error de la petición') };
     if (h?.status) return r.kind === 'timeout'
       ? { code: 'Timeout', text: `No cargó en ${secs} s, aunque el servidor responde (${h.status}): puede ser lentitud puntual, volver a probar` }
-      : { code: 'Formato', text: `El servidor responde (${h.status}) pero el navegador no puede reproducirlo: formato no soportado o archivo dañado` };
-    if (h?.error === 'timeout') return { code: 'Timeout', text: `El servidor no responde (ni en ${secs} s al navegador ni al worker)` };
+      : { code: 'Formato', text: r.realFormat ? `El navegador no puede reproducirlo: ${r.realFormat.replace(/: puede no sonar.*$/, '')}`
+          : `El servidor responde (${h.status}) pero el navegador no puede reproducirlo: formato no soportado o archivo dañado` };
+    if (h?.error === 'timeout') return { code: 'Timeout', text: r.kind === 'http' ? 'El servidor no responde' : `El servidor no responde (ni en ${secs} s al navegador ni al worker)` };
     if (h?.error === 'network') return { code: 'Sin conexión', text: 'No se puede conectar: el dominio no existe o el servidor está caído' };
     if (h?.error === 'invalid') return { code: 'URL', text: 'La URL no es válida' };
     const hint = ' (entra con la cuenta GM para ver el código HTTP)';
@@ -2032,7 +2046,7 @@
     const worker = async () => {
       while (!run.cancelled && batches.length) {
         const batch = batches.shift();
-        const res = await gmApi('/gm/link-status', { urls: batch });
+        const res = await gmApi('/gm/link-status', { urls: batch, sniff: true });
         for (const { url, ...http } of res) { const r = _linkResults.get(url); if (r) r.http = http; }
         onProgress(done += batch.length);
       }
@@ -2065,17 +2079,62 @@
     const file = files.find(f => f.name === name);
     return file ? !!(file.width || file.height) : null;
   }
+  // ¿Lleva imagen? Un <video> con preload metadata da videoWidth sin descargar el archivo (null = no se sabe)
+  function probeVideo(url) {
+    return new Promise(resolve => {
+      const v = document.createElement('video');
+      const finish = res => { clearTimeout(timer); v.onloadedmetadata = v.onerror = null; v.removeAttribute('src'); v.load(); resolve(res); };
+      const timer = setTimeout(() => finish(null), LC_TIMEOUT);
+      v.preload = 'metadata';
+      v.muted = true;
+      v.onloadedmetadata = () => finish(v.videoWidth > 0);
+      v.onerror = () => finish(null);
+      v.src = url;
+    });
+  }
+  const urlExt = url => (url.split('?')[0].match(/\.([a-z0-9]{2,4})$/i)?.[1] || '').toLowerCase();
+  // Formato real (primeros bytes, lo da el worker con sniff) frente a la extensión: un MP4 llamado .mp3 suena en
+  // Chrome, pero Safari y Firefox se fían del tipo que anuncia el servidor (audio/mpeg) y pueden no reproducirlo
+  const FMT_NAME = { mp3: 'MP3', aac: 'AAC', m4a: 'M4A', mp4: 'MP4', ogg: 'OGG', flac: 'FLAC', wav: 'WAV', webm: 'WebM' };
+  const EXT_FORMATS = { mp3: ['mp3'], m4a: ['m4a', 'mp4', 'aac'], mp4: ['mp4', 'm4a'], aac: ['aac'], ogg: ['ogg'], oga: ['ogg'], opus: ['ogg'],
+    flac: ['flac'], wav: ['wav'], webm: ['webm'] };
+  async function realFormatWarning(url, h) {
+    const fmt = h?.format, ext = urlExt(url);
+    if (!fmt || !FMT_NAME[fmt] || !ext || (EXT_FORMATS[ext] || []).includes(fmt)) return null;
+    const name = fmt === 'mp4' && await probeVideo(url) ? 'un vídeo MP4 (lleva imagen)' : FMT_NAME[fmt];
+    return `en realidad es ${name} aunque acaba en .${ext}${h.type ? ` (el servidor lo da como ${h.type})` : ''}: puede no sonar en Safari o Firefox; mejor convertirlo a mp3`;
+  }
+
   async function formatWarning(url) {
-    const ext = (url.split('?')[0].match(/\.([a-z0-9]{2,4})$/i)?.[1] || '').toLowerCase();
+    const ext = urlExt(url);
     if (ext === 'mp3' || ext === 'm4a') return null;
     if (ext === 'mp4') {
-      const video = await archiveHasVideo(url);
+      const video = await archiveHasVideo(url) ?? await probeVideo(url);
       if (video === false) return null;                 // .mp4 solo de audio: suena en todas partes
       return video
         ? 'es un vídeo (lleva imagen): se descarga también la imagen, mucho más pesado'
         : '.mp4: comprobar que no lleva imagen';
     }
     return `.${ext || '?'}: ${FORMAT_NOTES[ext] || 'formato poco habitual, comprobar que suena en móvil'}`;
+  }
+
+  // Enlace recién pegado: código HTTP y formato real sin esperar al comprobador (solo con sesión GM)
+  async function checkPastedUrl(url, index, ti) {
+    const note = () => list.querySelector(`.row[data-index="${index}"] [data-linknote="${ti}"]`);
+    if (!url || !localStorage.getItem(GM_TOKEN_KEY)) return;
+    _linkResults.delete(url);
+    const el = note();
+    if (el) el.innerHTML = '<span class="link-pending">Comprobando enlace…</span>';
+    let h = null;
+    try { [h] = await gmApi('/gm/link-status', { urls: [url], sniff: true }); } catch {}
+    if (db[index]?.tracks[ti]?.mp3Url !== url) return;   // se cambió mientras tanto
+    const r = { broken: false };
+    if (h) { r.http = h; if (h.error || h.status >= 400 || h.format === 'html') { r.broken = true; r.kind = 'http'; } }
+    const warn = !r.broken && ((h && await realFormatWarning(url, h)) || await formatWarning(url));
+    if (warn) r.warn = warn;
+    if (r.broken || r.warn) _linkResults.set(url, r);
+    const el2 = note();
+    if (el2) el2.outerHTML = linkNoteHtml(url, ti);
   }
 
   function linkNoteHtml(url, ti) {
@@ -2088,7 +2147,7 @@
 
   // Tipos de fallo para los filtros (a partir del código que da failureInfo)
   const FAIL_CATS = [
-    ['dead',    'Enlace roto', 'El archivo no está: 404, 403, 410…, dominio caído o URL mal formada'],
+    ['dead',    'Enlace roto', 'El archivo no está: 404, 403, 410…, una página web en vez del audio, dominio caído o URL mal formada'],
     ['server',  'Servidor',    'Error 5xx del servidor: puede ser pasajero (en archive.org, 503 también si el item no existe)'],
     ['timeout', 'Timeout',     'No respondió a tiempo: puede ser lentitud puntual, volver a probar'],
     ['format',  'Formato',     'El servidor lo da (200) pero el navegador no puede reproducirlo'],
@@ -2204,14 +2263,22 @@
       }
     }
 
-    const brokenUrls = urls.filter(u => _linkResults.get(u)?.broken);
-    if (brokenUrls.length && !run.cancelled) {
+    if (!run.cancelled && localStorage.getItem(GM_TOKEN_KEY)) {
       $("lcFill").style.width = '0%';
-      await fetchHttpCodes(brokenUrls, run, n => {
-        $("lcFill").style.width = (n / brokenUrls.length * 100) + '%';
-        $("lcText").textContent = `Consultando el código de error… ${n} / ${brokenUrls.length}`;
+      await fetchHttpCodes(urls, run, n => {
+        $("lcFill").style.width = (n / urls.length * 100) + '%';
+        $("lcText").textContent = `Comprobando el formato real y los códigos de error… ${n} / ${urls.length}`;
       });
+      for (const u of urls) {
+        if (run.cancelled) break;
+        const r = _linkResults.get(u);
+        const fw = r?.http && await realFormatWarning(u, r.http);
+        if (!fw) continue;
+        if (r.broken) r.realFormat = fw;                // explica el fallo de "Formato"
+        else { if (!r.warn) warns++; r.warn = fw; }     // sustituye al aviso por extensión, que ya no vale
+      }
     }
+    const brokenUrls = urls.filter(u => _linkResults.get(u)?.broken);
     // Desglose de rotos por código: "3 × 404, 1 × Timeout"
     const byCode = {};
     for (const u of brokenUrls) { const c = failureInfo(_linkResults.get(u)).code; byCode[c] = (byCode[c] || 0) + 1; }

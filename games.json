@@ -598,5 +598,6 @@
   "2027-12-24": [{"answerId":238,"coverIds":[238,599,563,26],"trackIndex":0,"decoyTracks":{"26":1}},{"answerId":650,"coverIds":[538,716,94,650],"trackIndex":0},{"answerId":560,"coverIds":[560,499,757,278],"trackIndex":0,"decoyTracks":{"278":1}}],
   "2027-12-25": [{"answerId":716,"coverIds":[276,95,716,879],"trackIndex":0,"decoyTracks":{"879":1}},{"answerId":361,"coverIds":[882,361,479,620],"trackIndex":0},{"answerId":490,"coverIds":[492,851,721,490],"trackIndex":0}],
   "2027-12-26": [{"answerId":578,"coverIds":[578,566,669,755],"trackIndex":0},{"answerId":56,"coverIds":[21,129,56,294],"trackIndex":0,"decoyTracks":{"294":1}},{"answerId":309,"coverIds":[367,253,309,523],"trackIndex":0}],
-  "2027-12-27": [{"answerId":365,"coverIds":[41,365,146,388],"trackIndex":0},{"answerId":427,"coverIds":[427,739,423,360],"trackIndex":0},{"answerId":864,"coverIds":[864,564,813,528],"trackIndex":0}]
+  "2027-12-27": [{"answerId":365,"coverIds":[41,365,146,388],"trackIndex":0},{"answerId":427,"coverIds":[427,739,423,360],"trackIndex":0},{"answerId":864,"coverIds":[864,564,813,528],"trackIndex":0}],
+  "2027-12-28": [{"answerId":388,"coverIds":[772,388,202,682],"trackIndex":0},{"answerId":188,"coverIds":[284,188,727,21],"trackIndex":0},{"answerId":222,"coverIds":[382,206,222,100],"trackIndex":0}]
 }

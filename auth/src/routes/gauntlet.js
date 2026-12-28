@@ -2,7 +2,7 @@
 //
 // El navegador elige las canciones de las rondas que vienen y pide aquí cada fragmento por juego y hash
 // (clipKey de URL + startSeconds). Nunca se acepta una URL del cliente: la pista se busca en la base.
-// El fragmento se corta al momento y se guarda unos días en KV: así las canciones ya usadas forman una
+// El fragmento se corta al momento y una parte se guarda unos días en KV: así hay una
 // reserva que sale al instante y sirve de respaldo si Archive.org falla.
 //
 // La run y los puntos los lleva por ahora el navegador. Antes de abrirlo a todos con ranking tendrá que
@@ -14,6 +14,10 @@ import { clipKey, fetchClip, isCacheable } from './clips.js';
 
 const PREFIX   = 'gauntlet:';
 const KEEP_SECS = 7 * 86_400;
+// KV gratuito: 1 GB y 1000 escrituras al día, compartidos con los fragmentos de la quest. Solo se guarda una de
+// cada 4 canciones, siempre las mismas (según su hash): como mucho unas 290 de 1,1 MB, y con eso basta de reserva
+const KEEP_ONE_IN = 4;
+const isKept = hash => parseInt(hash, 16) % KEEP_ONE_IN === 0;
 
 async function requireGmSession(request, env, db) {
   const [payload, err] = await requireAuth(request, env);
@@ -52,7 +56,7 @@ export async function handleGauntletClip(request, env, ctx, db, gameId, hash) {
   }
   const meta = { type: clip.type, offset: clip.offset };
   // Si KV no acepta más escrituras hoy, el fragmento se sirve igual
-  ctx.waitUntil(env.CLIPS.put(key, clip.bytes, { expirationTtl: KEEP_SECS, metadata: meta })
+  if (isKept(hash)) ctx.waitUntil(env.CLIPS.put(key, clip.bytes, { expirationTtl: KEEP_SECS, metadata: meta })
     .catch(e => console.warn('gauntlet clip not stored', e?.message)));
   return clipResponse(request, clip.bytes, meta);
 }

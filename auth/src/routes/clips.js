@@ -3,7 +3,8 @@
 // Archive.org (y a veces otras fuentes) falla o va muy lento a ratos. Para que la quest del día no
 // dependa de ellos, una tarea programada (cron en wrangler.jsonc) prepara de antemano los fragmentos de
 // las canciones de hoy y de mañana: los descarga, corta el tramo que suena (de startSeconds − 5 a
-// startSeconds + 35) y lo guarda en KV hasta que acaba su quest. Los que no son MP3 (unos pocos .m4a)
+// startSeconds + 35) y lo guarda en KV hasta que acaba su quest. Los que no son MP3 (unos pocos .m4a,
+// y algún .mp3 que por dentro es MP4)
 // no se pueden cortar sin recodificar y se guardan enteros. Si Archive.org falla, lo reintenta en
 // la siguiente pasada; si tras varios intentos sigue sin conseguirlo, avisa por correo.
 //
@@ -50,20 +51,32 @@ const isMp3       = url => /\.mp3(\?|$)/i.test(url);
 const MAX_WHOLE_BYTES = 24 * 1024 * 1024;   // los no MP3 van enteros: KV admite hasta 25 MiB por valor
 const AUDIO_TYPES = { m4a: 'audio/mp4', mp4: 'audio/mp4', aac: 'audio/aac', ogg: 'audio/ogg', opus: 'audio/ogg', wav: 'audio/wav', flac: 'audio/flac' };
 
+async function download(url) {
+  const r = await fetch(url, { signal: AbortSignal.timeout(FETCH_TIMEOUT_MS) });
+  if (!r.ok) throw new Error('HTTP ' + r.status);
+  return r;
+}
+
 // Descarga una canción y se queda con el tramo que suena → { bytes, offset, type }. offset: segundo del
 // fragmento en el que cae startSeconds. También la usa el modo desafío (routes/gauntlet.js)
 export async function fetchClip(url, start) {
-  const r = await fetch(url, { signal: AbortSignal.timeout(FETCH_TIMEOUT_MS) });
-  if (!r.ok) throw new Error('HTTP ' + r.status);
+  let r = await download(url), type = null;
   if (isMp3(url)) {
-    const cut = await cutMp3(r, Math.max(0, start - MARGIN_SECS), start + PLAY_SECS + MARGIN_SECS);
-    return { bytes: cut.bytes, offset: Math.round((start - cut.clipStart) * 1000) / 1000, type: 'audio/mpeg' };
+    try {
+      const cut = await cutMp3(r, Math.max(0, start - MARGIN_SECS), start + PLAY_SECS + MARGIN_SECS);
+      return { bytes: cut.bytes, offset: Math.round((start - cut.clipStart) * 1000) / 1000, type: 'audio/mpeg' };
+    } catch (e) {
+      if (e?.message !== 'is_mp4') throw e;
+      // Se llama .mp3 pero es un MP4: se vuelve a pedir y se guarda entero, como los .m4a
+      type = 'audio/mp4';
+      r = await download(url);
+    }
   }
   if (Number(r.headers.get('Content-Length')) > MAX_WHOLE_BYTES) throw new Error('too_big');
   const bytes = await r.arrayBuffer();
   if (bytes.byteLength > MAX_WHOLE_BYTES) throw new Error('too_big');
   const ext = (url.match(/\.([a-z0-9]+)(\?|$)/i)?.[1] || '').toLowerCase();
-  return { bytes, offset: start, type: AUDIO_TYPES[ext] || r.headers.get('Content-Type') || 'application/octet-stream' };
+  return { bytes, offset: start, type: type || AUDIO_TYPES[ext] || r.headers.get('Content-Type') || 'application/octet-stream' };
 }
 
 // Los fragmentos de un día caducan solos 6 h después de que acabe su quest (03:00 UTC del día siguiente)
@@ -115,7 +128,10 @@ export async function prepareClips(env, db) {
   const fails = p => state[p.date][p.hash]?.n || 0;
   pending.sort((a, b) => fails(a) - fails(b) || (a.date < b.date ? -1 : a.date > b.date ? 1 : 0));
 
-  for (const p of pending.slice(0, MAX_PER_RUN)) {
+  // Tras avisar, solo se reintenta una vez por hora: cada fallo gasta una escritura de KV (hay 1000 al día)
+  const due = pending.filter(p => fails(p) < NOTIFY_AFTER || new Date().getUTCMinutes() < 5);
+
+  for (const p of due.slice(0, MAX_PER_RUN)) {
     try {
       const { bytes, offset, type } = await fetchClip(p.url, p.start);
       await env.CLIPS.put(clipKV(p.date, p.hash), bytes, { expiration: expiresAt(p.date), metadata: { type } });
@@ -168,7 +184,7 @@ async function sendClipAlert(env, items) {
       to:      [env.ALERT_EMAIL],
       subject: `⚠️ Oesti Quest: ${items.length} canción(es) sin preparar`,
       html: `<div style="font-family:sans-serif;max-width:600px">
-        <p>No se han podido preparar estos fragmentos. Se seguirá intentando cada pocos minutos; si no se
+        <p>No se han podido preparar estos fragmentos. Se seguirá intentando; si no se
         consigue, el juego cargará la canción original.</p><ul>${rows}</ul></div>`,
     }),
   });

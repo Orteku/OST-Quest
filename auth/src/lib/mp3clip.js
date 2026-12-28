@@ -65,6 +65,8 @@ export async function cutMp3(response, fromSecs, toSecs) {
       if (first) {
         if (buf.length < 10) { pending = buf.slice(); continue; }
         first = false;
+        // Un MP4/M4A con extensión .mp3 ("ftyp" en el byte 4): suena en el navegador, pero no se puede cortar
+        if (buf[4] === 0x66 && buf[5] === 0x74 && buf[6] === 0x79 && buf[7] === 0x70) throw new Error('is_mp4');
         // Etiqueta ID3v2 ("ID3" + tamaño en 4 bytes de 7 bits): se salta, puede llevar la carátula
         if (buf[0] === 0x49 && buf[1] === 0x44 && buf[2] === 0x33) {
           const size = 10 + ((buf[6] & 0x7F) << 21 | (buf[7] & 0x7F) << 14 | (buf[8] & 0x7F) << 7 | (buf[9] & 0x7F)) + (buf[5] & 0x10 ? 10 : 0);

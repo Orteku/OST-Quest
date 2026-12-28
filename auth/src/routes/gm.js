@@ -124,14 +124,49 @@ export async function handleGmSaveSpecials(request, env, db) {
   return json(await db.getEditorSpecials(), 200, request);
 }
 
-// POST /gm/link-status  { urls: [url] }  →  [{ url, status } | { url, error: 'timeout' | 'network' | 'invalid' }]
+// POST /gm/link-status  { urls: [url], sniff? }  →  [{ url, status } | { url, error: 'timeout' | 'network' | 'invalid' }]
+// Con sniff: true pide los primeros bytes y añade { type: content-type, format: formato real (detectFormat) }
 // "Comprobar enlaces" del bestiario: el navegador sabe si una pista suena, pero no ve el código HTTP de
-// archive.org ni de KHInsider (CORS). Solo pregunta aquí por las que han fallado, para explicar por qué.
+// archive.org ni de KHInsider (CORS) ni los primeros bytes del archivo: aquí se piden el código y el formato real.
 const LINK_BATCH   = 8;      // cada URL puede gastar HEAD + GET y redirecciones: lejos del límite de subpeticiones
 const LINK_TIMEOUT = 10000;
 const LINK_HEADERS = { 'User-Agent': 'Mozilla/5.0 (compatible; OestiQuestChecker/1.0)' };
 
-async function linkStatus(url) {
+// Formato real por los primeros bytes (la extensión puede mentir: un MP4 llamado .mp3)
+const SNIFF_BYTES = 64;
+function detectFormat(b) {
+  const s = String.fromCharCode(...b.slice(0, 12));
+  if (s.startsWith('ID3')) return 'mp3';
+  if (b[0] === 0xFF && (b[1] & 0xE0) === 0xE0) return ((b[1] >> 1) & 3) === 0 ? 'aac' : 'mp3';
+  if (s.slice(4, 8) === 'ftyp') return /^M4[AB]/.test(s.slice(8, 12)) ? 'm4a' : 'mp4';
+  if (s.startsWith('OggS')) return 'ogg';
+  if (s.startsWith('fLaC')) return 'flac';
+  if (s.startsWith('RIFF') && s.slice(8, 12) === 'WAVE') return 'wav';
+  if (b[0] === 0x1A && b[1] === 0x45 && b[2] === 0xDF && b[3] === 0xA3) return 'webm';
+  if (s.trimStart().startsWith('<')) return 'html';
+  return null;
+}
+async function sniffLink(u) {
+  const res = await fetch(u.href, { redirect: 'follow', headers: { ...LINK_HEADERS, Range: `bytes=0-${SNIFF_BYTES - 1}` }, signal: AbortSignal.timeout(LINK_TIMEOUT) });
+  const out = { status: res.status, type: (res.headers.get('content-type') || '').split(';')[0].trim() };
+  if (!res.ok || !res.body) { res.body?.cancel(); return out; }
+  // Se leen solo los primeros bytes aunque el servidor ignore el Range y mande el archivo entero
+  const reader = res.body.getReader();
+  const buf = new Uint8Array(SNIFF_BYTES);
+  let n = 0;
+  try {
+    while (n < SNIFF_BYTES) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      const take = Math.min(value.length, SNIFF_BYTES - n);
+      buf.set(value.subarray(0, take), n);
+      n += take;
+    }
+  } finally { reader.cancel().catch(() => {}); }
+  return { ...out, format: detectFormat(buf.subarray(0, n)) };
+}
+
+async function linkStatus(url, sniff) {
   let u;
   try { u = new URL(url); } catch { return { url, error: 'invalid' }; }
   if (u.protocol !== 'https:' && u.protocol !== 'http:') return { url, error: 'invalid' };
@@ -141,6 +176,7 @@ async function linkStatus(url) {
     return res.status;
   };
   try {
+    if (sniff) return { url, ...(await sniffLink(u)) };
     let status = await attempt('HEAD').catch(() => null);
     // Hay servidores que rechazan HEAD pero sirven GET: se reintenta pidiendo un solo byte
     if (status === null || [403, 405, 501].includes(status)) status = await attempt('GET', { Range: 'bytes=0-0' });
@@ -158,7 +194,7 @@ export async function handleGmLinkStatus(request, env, db) {
   if (!Array.isArray(urls) || !urls.length || urls.length > LINK_BATCH || !urls.every(u => typeof u === 'string' && u.length <= 2000)) {
     return json({ error: 'invalid_urls' }, 400, request);
   }
-  return json(await Promise.all(urls.map(linkStatus)), 200, request);
+  return json(await Promise.all(urls.map(u => linkStatus(u, body.sniff === true))), 200, request);
 }
 
 // GET /gm/achievements  →  textos de los logros (editor_achievements)
