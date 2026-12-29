@@ -14,7 +14,8 @@ const GT = {
   chestEvery: 10,       // aciertos seguidos
   chestPoints: 300,     // lo que se ofrece en lugar de la espada o el escudo si ya se tienen
   // Espada: se rompe al fallar, aunque el escudo absorba el fallo
-  swordGain: 1.5,       // por cuánto multiplica el estilo ganado
+  swordPoints: 1.5,     // por cuánto multiplica los puntos de cada acierto (no los del cofre)
+  swordGain: 1.5,       // … el estilo ganado
   swordDecay: 0.7,      // … y la velocidad a la que baja la barra
   choiceGuard: 500,     // ms sin aceptar la elección, para que un doble toque al responder no elija solo
   missRanks: 2,         // rangos que baja un fallo
@@ -335,8 +336,8 @@ function guess(cover, at) {
   const hit  = cover.id === r.cur.game.id;
 
   if (hit) {
-    // Cuenta el multiplicador del rango en el momento de responder
-    const { mult } = GT_RANKS[rankIndex(r.style)];
+    // Cuenta el multiplicador del momento de responder
+    const mult = currentMult(r);
     const pts  = Math.round(GT.points * mult);
     const base = secs === null ? GT.gainMin : Math.max(GT.gainMin, GT.gainMax - GT.gainSlope * secs);
     const gain = base * (r.sword ? GT.swordGain : 1);
@@ -381,6 +382,9 @@ function showHitPopup(hit, { x, y }) {
   document.body.appendChild(popup);
   popup.addEventListener('animationend', () => popup.remove());
 }
+
+// Lo que multiplica los puntos ahora mismo: el rango y, si se lleva, la espada
+const currentMult = r => GT_RANKS[rankIndex(r.style)].mult * (r.sword ? GT.swordPoints : 1);
 
 function openChest(r, soundDelay) {
   r.chests++;
@@ -573,7 +577,7 @@ function mountHud() {
 function chestHTML(r) {
   const held = ['sword', 'shield'].filter(k => r[k]).map(k => t('gauntlet_' + k).toLowerCase());
   const list = new Intl.ListFormat(document.documentElement.lang).format(held);
-  const text = o => t(`gauntlet_${o}_desc`).replace('{n}', o === 'sword' ? Math.round((GT.swordGain - 1) * 100) : GT.chestPoints).replace('{item}', list);
+  const text = o => t(`gauntlet_${o}_desc`).replace('{n}', o === 'sword' ? Math.round((GT.swordGain - 1) * 100) : GT.chestPoints).replace('{item}', list).replace('{p}', Math.round((GT.swordPoints - 1) * 100));
   return `<div class="gauntlet-chest" role="group" aria-label="${t('gauntlet_chest')}" style="--wait:${r.chestDelay}s">
     <div class="gauntlet-chest__box" aria-hidden="true">${img('chest', 'gauntlet-chest__closed')}${img('chest-open', 'gauntlet-chest__open')}</div>
     <strong>${t('gauntlet_chest')}</strong>
@@ -631,7 +635,7 @@ function renderStyle() {
     swapRank(document.getElementById('gt-following'), i + 1, dir);
     _spin?.updatePlaybackRate(10 / rank.spin);
   }
-  el.querySelector('.gauntlet__mult').textContent = fmtMult(rank.mult);
+  el.querySelector('.gauntlet__mult').textContent = fmtMult(currentMult(run));
 
   const bar = el.querySelector('.gauntlet__bar i'), scale = (style, n) => `scaleX(${Math.min(1, (style - n * 100) / 100)})`;
   bar.style.transform = scale(run.style, i);

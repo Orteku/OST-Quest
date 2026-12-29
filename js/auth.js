@@ -274,6 +274,55 @@ async function _handleOAuthMessage(event) {
   await _handleNewToken(token);
 }
 
+// ─── Marcos de avatar ─────────────────────────────────────────────────────────
+// En pruebas: cada GM elige uno en su perfil y solo se ve en su navegador (localStorage), sobre su propio avatar.
+// Cuando se consigan de verdad, el marco de cada jugador vendrá del worker y del ranking.
+const AVATAR_FRAMES = ['C', 'B', 'A', 'S', 'SS', 'SSS', 'vinyl'];
+const _FRAME_TEST_KEY = 'ostquest_frame_test';
+
+function _myFrame() {
+  if (_profile?.is_gm !== true) return null;
+  try { return localStorage.getItem(_FRAME_TEST_KEY); } catch { return null; }
+}
+
+// Pone el marco alrededor del HTML de un avatar; sin marco, lo deja igual
+function _framed(avatarHtml, frame) {
+  if (!AVATAR_FRAMES.includes(frame)) return avatarHtml;
+  const letter = frame === 'vinyl' ? '' : `<img class="avatar-frame__letter" src="img/gauntlet/rank-${frame.toLowerCase()}.webp" alt="">`;
+  return `<span class="avatar-frame" data-frame="${frame}">${avatarHtml}${letter}</span>`;
+}
+
+// Selector de prueba, debajo de la tarjeta del perfil: cada marco en grande y al tamaño del ranking
+function _renderFrameTest(onChange) {
+  const group = document.querySelector('.pcard-group');
+  if (!group || _profile?.is_gm !== true) return;
+  let el = document.getElementById('frame-test');
+  if (!el) {
+    el = document.createElement('section');
+    el.id = 'frame-test';
+    el.className = 'frame-test';
+    group.after(el);
+    el.addEventListener('click', e => {
+      const btn = e.target.closest('[data-pick]');
+      if (!btn) return;
+      try { btn.dataset.pick ? localStorage.setItem(_FRAME_TEST_KEY, btn.dataset.pick) : localStorage.removeItem(_FRAME_TEST_KEY); } catch {}
+      _renderAuthBtn();
+      _renderFrameTest(onChange);
+      onChange();
+    });
+  }
+  const initial = _esc((_profile.username || '?')[0].toUpperCase());
+  const src     = _profile.selected_avatar && `img/achievements/${_esc(_profile.selected_avatar)}`;
+  const big     = `<span class="auth-drop__avatar">${src ? `<img class="auth-drop__avatar-img" src="${src}" alt="">` : initial}</span>`;
+  const small   = src ? `<img class="rank-avatar rank-avatar--img" src="${src}" alt="">` : `<span class="rank-avatar">${initial}</span>`;
+  const current = _myFrame() || '';
+  el.innerHTML = `<p class="profile-section-heading">${t('frame_test_title')}</p>
+    <p class="profile-section-sub">${t('frame_test_sub')}</p>
+    <div class="frame-test__list">${['', ...AVATAR_FRAMES].map(f => `<button type="button" class="frame-test__item" data-pick="${f}" aria-pressed="${f === current}">
+      <span class="frame-test__big">${_framed(big, f)}</span><span class="frame-test__small">${_framed(small, f)}</span>
+      <span class="frame-test__name">${f === '' ? t('frame_none') : f === 'vinyl' ? t('frame_vinyl') : f}</span></button>`).join('')}</div>`;
+}
+
 // ─── Auth button ──────────────────────────────────────────────────────────────
 
 function _renderAuthBtn() {
@@ -284,11 +333,11 @@ function _renderAuthBtn() {
   btn.classList.add('auth-btn--text');
   if (loggedIn && _profile.selected_avatar) {
     btn.title = _profile.username;
-    btn.innerHTML = `<img class="auth-btn__avatar-img" src="img/achievements/${_esc(_profile.selected_avatar)}" alt=""><span class="auth-btn__username">${_esc(_profile.username)}</span>`;
+    btn.innerHTML = `${_framed(`<img class="auth-btn__avatar-img" src="img/achievements/${_esc(_profile.selected_avatar)}" alt="">`, _myFrame())}<span class="auth-btn__username">${_esc(_profile.username)}</span>`;
   } else if (loggedIn) {
     btn.title = _profile.username;
     const initial = _profile.username.charAt(0).toUpperCase();
-    btn.innerHTML = `<span class="auth-btn__avatar">${initial}</span><span class="auth-btn__username">${_esc(_profile.username)}</span>`;
+    btn.innerHTML = `${_framed(`<span class="auth-btn__avatar">${initial}</span>`, _myFrame())}<span class="auth-btn__username">${_esc(_profile.username)}</span>`;
   } else {
     btn.title = t('auth_sign_in');
     btn.innerHTML = `<span class="auth-btn__signin-label">${t('auth_sign_in')}</span>`;
@@ -371,7 +420,7 @@ function _openDrop() {
 
   drop.innerHTML = `
     <div class="auth-drop__top auth-drop__top--me">
-      <div class="auth-drop__avatar">${_profile.selected_avatar ? `<img class="auth-drop__avatar-img" src="img/achievements/${_esc(_profile.selected_avatar)}" alt="">` : initial}</div>
+      ${_framed(`<div class="auth-drop__avatar">${_profile.selected_avatar ? `<img class="auth-drop__avatar-img" src="img/achievements/${_esc(_profile.selected_avatar)}" alt="">` : initial}</div>`, _myFrame())}
       <div class="auth-drop__body auth-drop__body--me">
         <div class="auth-drop__body-top">
           <div class="auth-drop__name-row"><div class="auth-drop__name">${_esc(_profile.username)}</div>${_gmToolsHTML()}</div>
@@ -781,7 +830,7 @@ async function loadRankingInto(containerId, tab) {
         : `<span class="rank-avatar">${_esc(r.username.charAt(0).toUpperCase())}</span>`;
       return `<tr class="${[medal, isMe ? 'rank-row--me' : ''].filter(Boolean).join(' ')}">
         <td class="rank-pos">${pos}</td>
-        <td class="rank-name"><button type="button" class="rank-name__btn">${avatarHtml}${_esc(r.username)}${isMe ? `<span class="rank-me-led" title="${t('ranking_you')}" aria-label="${t('ranking_you')}"></span>` : ''}</button></td>
+        <td class="rank-name"><button type="button" class="rank-name__btn">${_framed(avatarHtml, isMe ? _myFrame() : null)}${_esc(r.username)}${isMe ? `<span class="rank-me-led" title="${t('ranking_you')}" aria-label="${t('ranking_you')}"></span>` : ''}</button></td>
         <td class="rank-pts">${r.pts}</td>
         <td class="rank-streak">${r.streak || '—'}</td>
       </tr>`;
@@ -816,7 +865,7 @@ function _openPlayerCard(btn, row) {
   const initial = _esc(row.username.charAt(0).toUpperCase());
   card.innerHTML = `
     <div class="auth-drop__top">
-      <div class="auth-drop__avatar">${row.selected_avatar ? `<img class="auth-drop__avatar-img" src="img/achievements/${_esc(row.selected_avatar)}" alt="">` : initial}</div>
+      ${_framed(`<div class="auth-drop__avatar">${row.selected_avatar ? `<img class="auth-drop__avatar-img" src="img/achievements/${_esc(row.selected_avatar)}" alt="">` : initial}</div>`, row.username === _profile?.username ? _myFrame() : null)}
       <div class="auth-drop__body">
         <div class="auth-drop__name">${_esc(row.username)}</div>
         <div class="auth-drop__drop-stats">
@@ -1215,9 +1264,9 @@ function _renderProfileCardHTML(unlocked = []) {
 
   return `
     <div class="pcard">
-      <div class="pcard__avatar">${p.selected_avatar
+      ${_framed(`<div class="pcard__avatar">${p.selected_avatar
         ? `<img class="pcard__avatar-img" src="img/achievements/${_esc(p.selected_avatar)}" alt="">`
-        : initial}</div>
+        : initial}</div>`, _myFrame())}
       <div class="pcard__body">
         <div class="pcard__username">${_esc(p.username || '')}${_gmToolsHTML()}</div>
         ${recentHtml}
@@ -1279,6 +1328,7 @@ async function initProfilePage() {
   // Últimas estadísticas del servidor guardadas en este navegador (si no hay, la tarjeta usa las locales)
   _serverStats = _cachedServerStats();
   renderCard();
+  _renderFrameTest(renderCard);
 
   _refreshServerStats().then(stats => {
     if (!stats) return;
@@ -1802,10 +1852,10 @@ function _loadGameDb() {
 }
 
 // Categorías de la sección de trofeos, en orden. Los especiales van al final, tras la línea de puntos.
-const _ACH_CATEGORIES = ['general', 'perfect', 'ranking', 'genre', 'music', 'company', 'secret', 'special'];
+const _ACH_CATEGORIES = ['general', 'perfect', 'ranking', 'genre', 'music', 'company', 'gauntlet', 'secret', 'special'];
 function _achCategory(a) {
   if (a.hidden) return 'secret';
-  return { perfect: 'perfect', week: 'ranking', tag: 'genre', track: 'music', dev: 'company', special: 'special' }[a.id.split('_')[0]] || 'general';
+  return { perfect: 'perfect', week: 'ranking', tag: 'genre', track: 'music', dev: 'company', gauntlet: 'gauntlet', special: 'special' }[a.id.split('_')[0]] || 'general';
 }
 
 // Progreso de un logro por niveles: { cur, goal } o null si no se sabe.

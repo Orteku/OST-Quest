@@ -723,6 +723,197 @@ const ACHIEVEMENTS_DB = [
     en: { name: 'Have Some Goddamn Trophies!', desc: 'Guess 10 Rockstar games in the daily quest' },
   },
 
+  // ─── Desafío (los concederá el worker: ver GAUNTLET_ACHIEVEMENTS_ON) ─────────
+  {
+    id:     'gauntlet_first',
+    hidden: false,
+    image:  'gauntlet_first.webp',
+    es: { name: 'Pulsa Start', desc: 'Termina tu primera run en el Desafío' },
+    en: { name: 'Press Start', desc: 'Finish your first Gauntlet run' },
+  },
+  {
+    id:     'gauntlet_round_20',
+    hidden: false,
+    image:  'gauntlet_round_20.webp',
+    es: { name: 'Calentando motores', desc: 'Llega a la ronda 20 del Desafío' },
+    en: { name: 'Warming up', desc: 'Reach round 20 in the Gauntlet' },
+  },
+  {
+    id:     'gauntlet_round_35',
+    hidden: false,
+    image:  'gauntlet_round_35.webp',
+    es: { name: 'Esto va en serio', desc: 'Llega a la ronda 35 del Desafío' },
+    en: { name: "Now it's serious", desc: 'Reach round 35 in the Gauntlet' },
+  },
+  {
+    id:     'gauntlet_round_50',
+    hidden: false,
+    image:  'gauntlet_round_50.webp',
+    es: { name: 'Jefe final', desc: 'Llega a la ronda 50 del Desafío' },
+    en: { name: 'Final boss', desc: 'Reach round 50 in the Gauntlet' },
+  },
+  {
+    id:     'gauntlet_streak_20',
+    hidden: false,
+    image:  'gauntlet_streak_20.webp',
+    es: { name: 'C-C-C-Combo!', desc: 'Acierta 20 canciones seguidas en el Desafío' },
+    en: { name: 'C-C-C-Combo!', desc: 'Get 20 hits in a row in the Gauntlet' },
+  },
+  {
+    id:     'gauntlet_streak_30',
+    hidden: false,
+    image:  'gauntlet_streak_30.webp',
+    es: { name: 'Oído absoluto', desc: 'Acierta 30 canciones seguidas en el Desafío' },
+    en: { name: 'Perfect pitch', desc: 'Get 30 hits in a row in the Gauntlet' },
+  },
+  {
+    id:     'gauntlet_flawless_20',
+    hidden: false,
+    image:  'gauntlet_flawless_20.webp',
+    es: { name: 'Sin un rasguño', desc: 'Llega a la ronda 20 del Desafío sin perder ninguna vida' },
+    en: { name: 'Not a scratch', desc: 'Reach round 20 in the Gauntlet without losing a life' },
+  },
+  {
+    id:     'gauntlet_flawless_30',
+    hidden: false,
+    image:  'gauntlet_flawless_30.webp',
+    es: { name: 'Modo dios', desc: 'Llega a la ronda 30 del Desafío sin perder ninguna vida' },
+    en: { name: 'God mode', desc: 'Reach round 30 in the Gauntlet without losing a life' },
+  },
+  {
+    id:     'gauntlet_lastlife_10',
+    hidden: false,
+    image:  'gauntlet_lastlife_10.webp',
+    es: { name: 'Pitido de vida baja', desc: 'Aguanta 10 rondas del Desafío con la última vida' },
+    en: { name: 'Low health beep', desc: 'Survive 10 rounds in the Gauntlet on your last life' },
+  },
+  {
+    id:     'gauntlet_lastlife_20',
+    hidden: false,
+    image:  'gauntlet_lastlife_20.webp',
+    es: { name: 'Con un píxel de vida', desc: 'Aguanta 20 rondas del Desafío con la última vida' },
+    en: { name: 'One pixel of health', desc: 'Survive 20 rounds in the Gauntlet on your last life' },
+  },
+  {
+    id:     'gauntlet_swords',
+    hidden: false,
+    image:  'gauntlet_swords.webp',
+    es: { name: 'Dos espadas mejor que una', desc: 'Consigue 2 espadas en una misma run del Desafío' },
+    en: { name: 'Dual wielding', desc: 'Get 2 swords in a single Gauntlet run' },
+  },
+  {
+    id:     'gauntlet_shields',
+    hidden: false,
+    image:  'gauntlet_shields.webp',
+    es: { name: 'A cubierto', desc: 'Consigue 2 escudos en una misma run del Desafío' },
+    en: { name: 'Take cover', desc: 'Get 2 shields in a single Gauntlet run' },
+  },
+  {
+    id:     'gauntlet_both',
+    hidden: false,
+    image:  'gauntlet_both.webp',
+    es: { name: 'Equipo completo', desc: 'Lleva la espada y el escudo a la vez en el Desafío' },
+    en: { name: 'Fully equipped', desc: 'Hold the sword and the shield at the same time in the Gauntlet' },
+  },
+  {
+    id:     'gauntlet_points',
+    hidden: false,
+    image:  'gauntlet_points.webp',
+    es: { name: 'El vil metal', desc: 'Elige los puntos en un cofre del Desafío' },
+    en: { name: 'Show me the money', desc: 'Choose the points from a Gauntlet chest' },
+  },
+  {
+    id:     'gauntlet_rank_ss',
+    hidden: false,
+    image:  'gauntlet_rank_ss.webp',
+    es: { name: 'Con estilo', desc: 'Alcanza el rango SS en el Desafío' },
+    en: { name: 'In style', desc: 'Reach SS rank in the Gauntlet' },
+  },
+  {
+    id:     'gauntlet_rank_sss',
+    hidden: false,
+    image:  'gauntlet_rank_sss.webp',
+    es: { name: 'Puro estilo', desc: 'Alcanza el rango SSS en el Desafío' },
+    en: { name: 'Pure style', desc: 'Reach SSS rank in the Gauntlet' },
+  },
+  {
+    id:     'gauntlet_style_s_10',
+    hidden: false,
+    image:  'gauntlet_style_s_10.webp',
+    es: { name: 'Buen ritmo', desc: 'Acierta 10 canciones seguidas sin bajar del rango S' },
+    en: { name: 'In the groove', desc: 'Get 10 hits in a row without dropping below S rank' },
+  },
+  {
+    id:     'gauntlet_style_ss_7',
+    hidden: false,
+    image:  'gauntlet_style_ss_7.webp',
+    es: { name: 'Que no decaiga', desc: 'Acierta 7 canciones seguidas sin bajar del rango SS' },
+    en: { name: 'Keep it up', desc: 'Get 7 hits in a row without dropping below SS rank' },
+  },
+  {
+    id:     'gauntlet_style_sss_5',
+    hidden: false,
+    image:  'gauntlet_style_sss_5.webp',
+    es: { name: 'En la cima', desc: 'Acierta 5 canciones seguidas en el rango SSS' },
+    en: { name: 'Top of the world', desc: 'Get 5 hits in a row at SSS rank' },
+  },
+  {
+    id:     'gauntlet_noshield_40',
+    hidden: false,
+    image:  'gauntlet_noshield_40.webp',
+    es: { name: '¿Escudo? ¿Qué escudo?', desc: 'Llega a la ronda 40 del Desafío sin coger ningún escudo' },
+    en: { name: 'Shield? What shield?', desc: 'Reach round 40 in the Gauntlet without taking any shield' },
+  },
+  {
+    id:     'gauntlet_fast_5',
+    hidden: false,
+    image:  'gauntlet_fast_5.webp',
+    es: { name: 'Speedrunner', desc: 'Acierta 5 canciones seguidas en menos de 2 segundos cada una' },
+    en: { name: 'Speedrunner', desc: 'Get 5 hits in a row in under 2 seconds each' },
+  },
+  {
+    id:     'gauntlet_hits_100',
+    hidden: false,
+    image:  'gauntlet_hits_100.webp',
+    es: { name: 'Subiendo de nivel', desc: 'Acierta 100 canciones en total en el Desafío' },
+    en: { name: 'Levelling up', desc: 'Get 100 total hits in the Gauntlet' },
+  },
+  {
+    id:     'gauntlet_hits_500',
+    hidden: false,
+    image:  'gauntlet_hits_500.webp',
+    es: { name: 'Nivel máximo', desc: 'Acierta 500 canciones en total en el Desafío' },
+    en: { name: 'Max level', desc: 'Get 500 total hits in the Gauntlet' },
+  },
+  {
+    id:     'gauntlet_fail_9',
+    hidden: true,
+    image:  'gauntlet_fail_9.webp',
+    es: { name: 'Tan cerca y tan lejos', desc: 'Has fallado a un solo acierto del cofre' },
+    en: { name: 'So close, yet so far', desc: 'You missed just one hit away from the chest' },
+  },
+  {
+    id:     'gauntlet_round_1',
+    hidden: true,
+    image:  'gauntlet_round_1.webp',
+    es: { name: 'Ni el tutorial', desc: 'Has perdido una vida en la primera ronda' },
+    en: { name: 'Failed the tutorial', desc: 'You lost a life in the very first round' },
+  },
+  {
+    id:     'gauntlet_comeback',
+    hidden: true,
+    image:  'gauntlet_comeback.webp',
+    es: { name: 'Remontada', desc: 'Has vuelto a SSS después de caer de SSS a D en la misma run' },
+    en: { name: 'Comeback', desc: 'You got back to SSS after falling from SSS to D in the same run' },
+  },
+  {
+    id:     'gauntlet_all_three',
+    hidden: true,
+    image:  'gauntlet_all_three.webp',
+    es: { name: 'Lo quiero todo', desc: 'Has conseguido espada, escudo y puntos en la misma racha' },
+    en: { name: 'I want it all', desc: 'You got the sword, the shield and the points in a single streak' },
+  },
+
   // ─── Easter eggs (ocultos hasta desbloquear) ─────────────────────────────────
   {
     id:     'easter_line',
@@ -777,6 +968,24 @@ if (typeof SPECIAL_EVENTS !== 'undefined') {
     });
   }
 }
+
+// ─── Recompensas ──────────────────────────────────────────────────────────────
+// Qué da cada logro. Los que no están aquí dan su imagen como avatar. Va aparte de los bloques de arriba porque el
+// bestiario los reescribe enteros al descargar el archivo y borraría cualquier campo que no conozca.
+//   { type: 'title', es: '…', en: '…' }  título. {nick} es el nombre del jugador y puede ir en cualquier sitio
+//   { type: 'frame', frame: 'clave' }    marco de avatar; el aspecto de cada clave va en el CSS
+const ACHIEVEMENT_REWARDS = {
+  gauntlet_round_50:    { type: 'title', es: 'La leyenda de {nick}',         en: 'The Legend of {nick}' },
+  gauntlet_streak_30:   { type: 'title', es: 'Imparable {nick}',             en: 'Unstoppable {nick}' },
+  gauntlet_flawless_30: { type: 'title', es: '{nick}, piel de acero',        en: '{nick}, Skin of Steel' },
+  gauntlet_noshield_40: { type: 'title', es: '{nick} a pecho descubierto',   en: '{nick} the Shieldless' },
+};
+
+// Marcos de avatar por rango: puntos de la mejor run del Desafío
+const GAUNTLET_FRAME_POINTS = { C: 500, B: 1500, A: 2500, S: 3750, SS: 5250, SSS: 7777 };
+
+// Mientras el Desafío esté en pruebas, sus logros no se muestran aunque ya tengan imagen
+const GAUNTLET_ACHIEVEMENTS_ON = false;
 
 // Palabras que se buscan en el campo developer de cada juego (minúsculas, palabras completas; basta con una).
 // La clave es la de los id dev_{clave}_{n}. Para una compañía nueva: añadirla aquí, sus bloques arriba y su id en el worker.
@@ -842,8 +1051,9 @@ function achievementImageMissing(a) {
 }
 
 async function getAvailableAchievements() {
-  const ok = await Promise.all(ACHIEVEMENTS_DB.map(achievementHasImage));
-  return ACHIEVEMENTS_DB.filter((_, i) => ok[i]);
+  const list = ACHIEVEMENTS_DB.filter(a => GAUNTLET_ACHIEVEMENTS_ON || !a.id.startsWith('gauntlet_'));
+  const ok = await Promise.all(list.map(achievementHasImage));
+  return list.filter((_, i) => ok[i]);
 }
 
 // Busca un logro por ID

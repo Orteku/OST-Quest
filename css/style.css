@@ -3273,6 +3273,54 @@ body.theme--light .legal-page a { color: #4a6c10; }
 .achievement-card[data-konami] { cursor: pointer; }
 
 
+/* ─── Marcos de avatar ──────────────────────────────────────────────────────────
+   Un aro de metal detrás del avatar y la letra del rango abajo. --w: grosor del aro; --l: alto de la letra */
+.avatar-frame { position: relative; display: inline-grid; flex-shrink: 0; isolation: isolate; --w: 3px; --l: 18px; }
+.avatar-frame > :first-child { border: 0; box-shadow: 0 0 0 1px #101014; }
+.avatar-frame::before {
+  content: ''; position: absolute; inset: calc(var(--w) * -1 - 1px); z-index: -1; border-radius: 50%;
+  background: conic-gradient(var(--f2), var(--f1) 12%, var(--f2) 30%, var(--f3) 50%, var(--f1) 64%, var(--f2) 82%, var(--f3) 92%, var(--f2));
+  box-shadow: 0 0 0 1px rgba(0,0,0,0.45), 0 0 var(--glow, 0) var(--f2);
+}
+.avatar-frame__letter {
+  position: absolute; left: 50%; bottom: calc(var(--w) * -1 - var(--l) * 0.28); translate: -50% 0;
+  height: var(--l); width: auto; max-width: none; filter: drop-shadow(0 0 1px #000) drop-shadow(0 1px 1px #000);
+}
+[data-frame="C"]   { --f1: #d3e0ee; --f2: #7f9ab4; --f3: #4b6075; }
+[data-frame="B"]   { --f1: #8fdcc8; --f2: #2f8f78; --f3: #1a5548; }
+[data-frame="A"]   { --f1: #dcff7a; --f2: #8cc414; --f3: #4f7307; }
+[data-frame="S"]   { --f1: #fff0a0; --f2: #e6b90c; --f3: #8d6b00; --glow: 5px; }
+[data-frame="SS"]  { --f1: #ffe08a; --f2: #ee9410; --f3: #8f4c00; --glow: 8px; }
+[data-frame="SSS"] { --f1: #ffc46a; --f2: #ee5410; --f3: #8a1f00; --glow: 12px; }
+/* Vinilo: el disco asoma alrededor del avatar y gira */
+.avatar-frame[data-frame="vinyl"]::before { inset: -17%; background: url("../img/gauntlet/vinyl.webp") center / 100%; box-shadow: none; filter: contrast(0.7) brightness(1.15); }
+body.theme--light .avatar-frame[data-frame="vinyl"]::before { filter: none; }
+:is(.auth-btn, .rank-name__btn, .frame-test__small) .avatar-frame { --w: 2px; --l: 12px; }
+:is(.auth-btn, .rank-name__btn, .frame-test__small) .avatar-frame::before { box-shadow: none; }
+.auth-drop__top--me .avatar-frame { --w: 4px; --l: 23px; }
+.pcard .avatar-frame { --w: 5px; --l: 34px; }
+.pcard--compact .avatar-frame { grid-area: avatar; --w: 3px; --l: 20px; }
+@media (max-width: 420px) { .auth-drop__top--me .avatar-frame { --w: 3px; --l: 18px; } }
+/* Solo se mueven en los sitios grandes: en el ranking habría muchos a la vez */
+@media (prefers-reduced-motion: no-preference) {
+  :is(.auth-drop, .pcard, .frame-test__big) .avatar-frame:is([data-frame="SS"], [data-frame="SSS"], [data-frame="vinyl"])::before { animation: avatar-frame-spin 9s linear infinite; }
+  :is(.auth-drop, .pcard, .frame-test__big) .avatar-frame[data-frame="SSS"]::before { animation-duration: 5s; }
+}
+@keyframes avatar-frame-spin { to { rotate: 360deg; } }
+
+/* Selector de prueba de marcos (perfil, solo GM) */
+.frame-test { margin: 22px 0; }
+.frame-test__list { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+.frame-test__item {
+  display: grid; grid-template-columns: auto auto; align-items: center; justify-items: center; gap: 12px 14px; padding: 16px 14px 9px;
+  border-radius: 10px; background: #1b1c21; border: 2px solid transparent; color: #a0a0aa; font-family: inherit; font-size: 13px; cursor: pointer;
+}
+.frame-test__item:hover { border-color: #3a3b45; }
+.frame-test__item[aria-pressed="true"] { border-color: #b8e030; color: #ddd9cf; }
+.frame-test__name { grid-column: 1 / 3; }
+body.theme--light .frame-test__item { background: #eceae4; color: #62626e; }
+body.theme--light .frame-test__item[aria-pressed="true"] { border-color: #4a6c10; color: #1e1d28; }
+
 /* ─── Modo desafío (gauntlet.html) ──────────────────────────────────────────── */
 .gm-tools { display: inline-flex; gap: 6px; flex-shrink: 0; }
 
