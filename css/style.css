@@ -3281,8 +3281,8 @@ body.theme--light .legal-page a { color: #4a6c10; }
    Un aro de metal detrás del avatar y la letra del rango arriba a la derecha. Todo va en % del avatar, para que
    se vea igual a cualquier tamaño */
 .avatar-frame { position: relative; display: inline-grid; flex-shrink: 0; isolation: isolate; }
-.avatar-frame > :first-child { border: 0; box-shadow: 0 0 0 1px #101014; }
-.avatar-frame::before {
+.avatar-frame[data-frame] > :first-child { border: 0; box-shadow: 0 0 0 1px #101014; }
+.avatar-frame[data-frame]::before {
   content: ''; position: absolute; inset: -7.5%; z-index: -1; border-radius: 50%;
   background: conic-gradient(var(--f2), var(--f1) 12%, var(--f2) 30%, var(--f3) 50%, var(--f1) 64%, var(--f2) 82%, var(--f3) 92%, var(--f2));
   box-shadow: 0 0 0 1px rgba(0,0,0,0.45), 0 0 var(--glow, 0) var(--f2);
@@ -3291,6 +3291,16 @@ body.theme--light .legal-page a { color: #4a6c10; }
   position: absolute; left: 87%; top: 13%; translate: -50% -50%;
   height: 27%; width: auto; max-width: none; filter: drop-shadow(0 0 1px #000) drop-shadow(0 1px 1px #000);
 }
+/* Adorno: abajo a la izquierda, con borde claro de pegatina para que destaque sobre cualquier fondo */
+.avatar-frame__ornament {
+  --o: 1px;
+  position: absolute; left: 13%; top: 85%; translate: -50% -50%; width: 42%; height: auto; max-width: none; pointer-events: none;
+  filter: drop-shadow(var(--o) 0 0 #f6f1e4) drop-shadow(calc(-1 * var(--o)) 0 0 #f6f1e4) drop-shadow(0 var(--o) 0 #f6f1e4)
+    drop-shadow(0 calc(-1 * var(--o)) 0 #f6f1e4) drop-shadow(0 1px 2px rgba(0,0,0,0.7));
+}
+.avatar-frame__ornament[data-ornament="triforce"] { width: 46%; }
+.avatar-frame__ornament[data-ornament="buster"] { width: 78%; left: 25%; }
+@media (min-width: 521px) { .pcard .avatar-frame__ornament { --o: 1.5px; } }
 [data-frame="C"]   { --f1: #d3e0ee; --f2: #7f9ab4; --f3: #4b6075; }
 [data-frame="B"]   { --f1: #8fdcc8; --f2: #2f8f78; --f3: #1a5548; }
 [data-frame="A"]   { --f1: #dcff7a; --f2: #8cc414; --f3: #4f7307; }
@@ -3300,7 +3310,7 @@ body.theme--light .legal-page a { color: #4a6c10; }
 /* Vinilo: el disco asoma alrededor del avatar y gira */
 .avatar-frame[data-frame="vinyl"]::before { inset: -17%; background: url("../img/gauntlet/vinyl.webp") center / 100%; box-shadow: none; filter: contrast(0.7) brightness(1.15); }
 body.theme--light .avatar-frame[data-frame="vinyl"]::before { filter: none; }
-:is(.auth-btn, .rank-name__btn, .frame-test__small) .avatar-frame::before { box-shadow: none; }
+:is(.auth-btn, .rank-name__btn, .frame-test__small) .avatar-frame[data-frame]::before { box-shadow: none; }
 .pcard--compact .avatar-frame { grid-area: avatar; }
 @media (min-width: 521px) { .pcard--compact .avatar-frame { margin-right: 6px; } }
 /* Solo se mueven en los sitios grandes: en el ranking habría muchos a la vez */
@@ -3320,6 +3330,9 @@ body.theme--light .avatar-frame[data-frame="vinyl"]::before { filter: none; }
 .frame-test__item:hover { border-color: #3a3b45; }
 .frame-test__item[aria-pressed="true"] { border-color: #b8e030; color: #ddd9cf; }
 .frame-test__name { grid-column: 1 / 3; }
+.frame-test__heading { margin-top: 22px; }
+.frame-test__item[data-kind="ornament"] { grid-template-columns: auto; padding-inline: 26px; }
+.frame-test__item[data-kind="ornament"] .frame-test__name { grid-column: 1; }
 body.theme--light .frame-test__item { background: #eceae4; color: #62626e; }
 body.theme--light .frame-test__item[aria-pressed="true"] { border-color: #4a6c10; color: #1e1d28; }
 

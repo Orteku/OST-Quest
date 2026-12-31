@@ -285,11 +285,24 @@ function _myFrame() {
   try { return localStorage.getItem(_FRAME_TEST_KEY); } catch { return null; }
 }
 
-// Pone el marco alrededor del HTML de un avatar; sin marco, lo deja igual
-function _framed(avatarHtml, frame) {
-  if (!AVATAR_FRAMES.includes(frame)) return avatarHtml;
+// Adornos: una imagen abajo a la izquierda del avatar (img/ornaments/), combinable con cualquier marco.
+// Solo en los sitios grandes: en la cabecera y el ranking no se distinguirían. Misma prueba que los marcos
+const AVATAR_ORNAMENTS = ['pokeball', 'triforce', 'buster'];
+const _ORNAMENT_TEST_KEY = 'ostquest_ornament_test';
+
+function _myOrnament() {
+  if (_profile?.is_gm !== true) return null;
+  try { return localStorage.getItem(_ORNAMENT_TEST_KEY); } catch { return null; }
+}
+
+// Pone el marco y el adorno alrededor del HTML de un avatar; sin ninguno, lo deja igual
+function _framed(avatarHtml, frame, ornament) {
+  const hasFrame = AVATAR_FRAMES.includes(frame);
+  const extra = AVATAR_ORNAMENTS.includes(ornament)
+    ? `<img class="avatar-frame__ornament" data-ornament="${ornament}" src="img/ornaments/${ornament}.webp" alt="">` : '';
+  if (!hasFrame) return extra ? `<span class="avatar-frame">${avatarHtml}${extra}</span>` : avatarHtml;
   const letter = frame === 'vinyl' ? '' : `<img class="avatar-frame__letter" src="img/gauntlet/rank-${frame.toLowerCase()}.webp" alt="">`;
-  return `<span class="avatar-frame" data-frame="${frame}">${avatarHtml}${letter}</span>`;
+  return `<span class="avatar-frame" data-frame="${frame}">${avatarHtml}${letter}${extra}</span>`;
 }
 
 // Selector de prueba, debajo de la tarjeta del perfil: cada marco en grande y al tamaño del ranking
@@ -305,7 +318,8 @@ function _renderFrameTest(onChange) {
     el.addEventListener('click', e => {
       const btn = e.target.closest('[data-pick]');
       if (!btn) return;
-      try { btn.dataset.pick ? localStorage.setItem(_FRAME_TEST_KEY, btn.dataset.pick) : localStorage.removeItem(_FRAME_TEST_KEY); } catch {}
+      const key = btn.dataset.kind === 'ornament' ? _ORNAMENT_TEST_KEY : _FRAME_TEST_KEY;
+      try { btn.dataset.pick ? localStorage.setItem(key, btn.dataset.pick) : localStorage.removeItem(key); } catch {}
       _renderAuthBtn();
       _renderFrameTest(onChange);
       onChange();
@@ -316,11 +330,17 @@ function _renderFrameTest(onChange) {
   const big     = `<span class="auth-drop__avatar">${src ? `<img class="auth-drop__avatar-img" src="${src}" alt="">` : initial}</span>`;
   const small   = src ? `<img class="rank-avatar rank-avatar--img" src="${src}" alt="">` : `<span class="rank-avatar">${initial}</span>`;
   const current = _myFrame() || '';
+  const currentOrnament = _myOrnament() || '';
   el.innerHTML = `<p class="profile-section-heading">${t('frame_test_title')}</p>
     <p class="profile-section-sub">${t('frame_test_sub')}</p>
     <div class="frame-test__list">${['', ...AVATAR_FRAMES].map(f => `<button type="button" class="frame-test__item" data-pick="${f}" aria-pressed="${f === current}">
       <span class="frame-test__big">${_framed(big, f)}</span><span class="frame-test__small">${_framed(small, f)}</span>
-      <span class="frame-test__name">${f === '' ? t('frame_none') : f === 'vinyl' ? t('frame_vinyl') : f}</span></button>`).join('')}</div>`;
+      <span class="frame-test__name">${f === '' ? t('frame_none') : f === 'vinyl' ? t('frame_vinyl') : f}</span></button>`).join('')}</div>
+    <p class="profile-section-heading frame-test__heading">${t('ornament_test_title')}</p>
+    <p class="profile-section-sub">${t('ornament_test_sub')}</p>
+    <div class="frame-test__list">${['', ...AVATAR_ORNAMENTS].map(o => `<button type="button" class="frame-test__item" data-kind="ornament" data-pick="${o}" aria-pressed="${o === currentOrnament}">
+      <span class="frame-test__big">${_framed(big, current, o)}</span>
+      <span class="frame-test__name">${t(o ? `ornament_${o}` : 'ornament_none')}</span></button>`).join('')}</div>`;
 }
 
 // ─── Auth button ──────────────────────────────────────────────────────────────
@@ -420,7 +440,7 @@ function _openDrop() {
 
   drop.innerHTML = `
     <div class="auth-drop__top auth-drop__top--me">
-      ${_framed(`<div class="auth-drop__avatar">${_profile.selected_avatar ? `<img class="auth-drop__avatar-img" src="img/achievements/${_esc(_profile.selected_avatar)}" alt="">` : initial}</div>`, _myFrame())}
+      ${_framed(`<div class="auth-drop__avatar">${_profile.selected_avatar ? `<img class="auth-drop__avatar-img" src="img/achievements/${_esc(_profile.selected_avatar)}" alt="">` : initial}</div>`, _myFrame(), _myOrnament())}
       <div class="auth-drop__body auth-drop__body--me">
         <div class="auth-drop__body-top">
           <div class="auth-drop__name-row"><div class="auth-drop__name">${_esc(_profile.username)}</div>${_gmToolsHTML()}</div>
@@ -865,7 +885,7 @@ function _openPlayerCard(btn, row) {
   const initial = _esc(row.username.charAt(0).toUpperCase());
   card.innerHTML = `
     <div class="auth-drop__top">
-      ${_framed(`<div class="auth-drop__avatar">${row.selected_avatar ? `<img class="auth-drop__avatar-img" src="img/achievements/${_esc(row.selected_avatar)}" alt="">` : initial}</div>`, row.username === _profile?.username ? _myFrame() : null)}
+      ${_framed(`<div class="auth-drop__avatar">${row.selected_avatar ? `<img class="auth-drop__avatar-img" src="img/achievements/${_esc(row.selected_avatar)}" alt="">` : initial}</div>`, ...(row.username === _profile?.username ? [_myFrame(), _myOrnament()] : []))}
       <div class="auth-drop__body">
         <div class="auth-drop__name">${_esc(row.username)}</div>
         <div class="auth-drop__drop-stats">
@@ -1266,7 +1286,7 @@ function _renderProfileCardHTML(unlocked = []) {
     <div class="pcard">
       ${_framed(`<div class="pcard__avatar">${p.selected_avatar
         ? `<img class="pcard__avatar-img" src="img/achievements/${_esc(p.selected_avatar)}" alt="">`
-        : initial}</div>`, _myFrame())}
+        : initial}</div>`, _myFrame(), _myOrnament())}
       <div class="pcard__body">
         <div class="pcard__username">${_esc(p.username || '')}${_gmToolsHTML()}</div>
         ${recentHtml}
