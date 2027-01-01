@@ -3446,8 +3446,8 @@ body.theme--light .gauntlet__how:hover { color: #1e1d28; }
 body.theme--light .gauntlet--ending .gauntlet__result--miss { color: #f06060; }
 body.theme--light .gauntlet--ending .gauntlet__lives .gauntlet__heart--lost { color: #4a4b55; }
 /* Portada elegida, mientras contesta el worker */
-.gauntlet__round .cover-item--waiting { --k-e: #5e7413; background: #b8e030; animation: gauntlet-waiting 0.7s 0.25s ease-in-out infinite alternate; }
-body.theme--light .gauntlet__round .cover-item.cover-item--waiting { background: #8fb31c; }
+.gauntlet__round .cover-item--waiting { --k-e: #7c818c; background: #d5d8de; animation: gauntlet-waiting 0.7s 0.25s ease-in-out infinite alternate; }
+body.theme--light .gauntlet__round .cover-item.cover-item--waiting { background: #8b8f98; }
 @keyframes gauntlet-waiting { to { opacity: 0.6; } }
 /* Lo que cuesta otra run, dentro del botón */
 .gauntlet__cost { display: inline-flex; align-items: center; gap: 4px; margin-left: 8px; vertical-align: middle; line-height: 1; }
