@@ -55,7 +55,7 @@
     <section>
       <p class="profile-section-heading" data-i18n="profile_achievements_section">Trofeos</p>
       <div class="ach-filter-row">
-        <p class="profile-section-sub" data-i18n="profile_achievements_sub">Selecciona qué trofeo lucir en tu avatar</p>
+        <p class="profile-section-sub" id="ach-sub" data-i18n="profile_achievements_sub">Selecciona qué trofeo lucir en tu avatar</p>
         <div class="ach-controls">
           <div class="seg" role="group" id="ach-view" data-i18n-aria="ach_view_label" aria-label="Vista">
             <button type="button" class="seg__btn seg__btn--icon" data-view="compact" data-i18n-aria="ach_view_compact" aria-label="Compacta" title="Compacta">
@@ -71,6 +71,10 @@
             <span class="switch" aria-hidden="true"></span>
           </label>
         </div>
+      </div>
+      <div class="ach-tabs" id="ach-tabs" role="tablist" data-i18n-aria="profile_achievements_section" aria-label="Trofeos" hidden>
+        <button type="button" class="ach-tab" role="tab" id="ach-tab-daily" data-tab="daily" aria-selected="true" data-i18n="ach_tab_daily">Diaria</button>
+        <button type="button" class="ach-tab" role="tab" id="ach-tab-gauntlet" data-tab="gauntlet" aria-selected="false" tabindex="-1" data-i18n="gauntlet_title">Desafío</button>
       </div>
       <div id="achievements-grid" class="achievements-grid">
         <!-- Poblado por auth.js -->

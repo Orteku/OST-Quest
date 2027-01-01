@@ -351,6 +351,12 @@ function _renderAuthBtn() {
   const loggedIn = !!(_token && _profile?.username);
   btn.classList.toggle('auth-btn--in', loggedIn);
   btn.classList.add('auth-btn--text');
+  // Entrada al modo desafío, con los tickets que quedan
+  const gauntletBtn = document.getElementById('btn-gauntlet');
+  if (gauntletBtn) {
+    gauntletBtn.hidden = _myTickets() === null;
+    if (!gauntletBtn.hidden) showTickets(_myTickets());
+  }
   if (loggedIn && _profile.selected_avatar) {
     btn.title = _profile.username;
     btn.innerHTML = `${_framed(`<img class="auth-btn__avatar-img" src="img/achievements/${_esc(_profile.selected_avatar)}" alt="">`, _myFrame())}<span class="auth-btn__username">${_esc(_profile.username)}</span>`;
@@ -370,18 +376,20 @@ const _ICON_BOOK = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" s
 
 const _ICON_GAUNTLET = `<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M22 2l-1 5.5L11.5 17 7 12.5 16.5 3z"/><path d="M4.6 11.7l7.7 7.7-1.7 1.7-2.6-2.6L4.5 22 2 19.5 5.5 16l-2.6-2.6z"/></svg>`;
 
-// Botones junto al nombre, solo en cuentas con rol GM: bestiario (editor de la base de juegos) y modo desafío.
+// Tickets del modo desafío. En pruebas: solo los GM, sin límite. Cuando se abra, el número vendrá del worker
+const _myTickets = () => _profile?.is_gm === true ? Infinity : null;
+const fmtTickets = n => n === Infinity ? '∞' : String(n);
+// Pone el número en todos los sitios donde sale (header y perfil)
+function showTickets(n) {
+  document.querySelectorAll('[data-tickets]').forEach(el => { el.textContent = fmtTickets(n); });
+}
+
+// Botón junto al nombre, solo en cuentas con rol GM: bestiario (editor de la base de juegos).
 // Es solo un enlace: el permiso lo comprueba el worker en cada petición del editor.
 // El bestiario se entra con contraseña: sin ella, el libro sale en rojo y avisa (al pasar el ratón o al pulsarlo)
 function _gmToolsHTML() {
   if (_profile?.is_gm !== true) return '';
-  return `<span class="gm-tools">${_gmBookHTML()}${_gmGauntletHTML()}</span>`;
-}
-
-// Modo desafío, en pruebas: de momento solo lo ven los GM (el worker lo comprueba al pedir las canciones)
-function _gmGauntletHTML() {
-  const label = _esc(t('gauntlet_title'));
-  return `<a class="gm-book" href="gauntlet" title="${label}" aria-label="${label}">${_ICON_GAUNTLET}</a>`;
+  return `<span class="gm-tools">${_gmBookHTML()}</span>`;
 }
 
 function _gmBookHTML() {
@@ -1298,6 +1306,7 @@ function _renderProfileCardHTML(unlocked = []) {
           <div class="pcard__stat"><strong>${perfect}</strong><span>${t('stat_max_streak')}</span></div>
           <div class="pcard__stat"><strong>${accuracy}%</strong><span>${t('stat_accuracy')}</span></div>
           <div class="pcard__stat"><strong>${streak}</strong><span>${t('stat_streak_current')}</span></div>
+          ${_myTickets() === null ? '' : `<div class="pcard__stat pcard__stat--tickets"><strong data-tickets>${fmtTickets(_myTickets())}</strong><span>${t('gauntlet_tickets')}</span><img src="img/gauntlet/ticket.webp" alt=""></div>`}
         </div>
       </div>
     </div>
@@ -1383,11 +1392,18 @@ async function initProfilePage() {
 
   const achievementsEl = document.getElementById('achievements-grid');
   if (achievementsEl) {
-    const available = await availableP;
+    const byMode = { daily: [], gauntlet: [] };
+    for (const a of await availableP) byMode[_isGauntletAch(a) ? 'gauntlet' : 'daily'].push(a);
+    // En pruebas: los GM ven todos los del Desafío, también los que aún no tienen imagen
+    if (_profile?.is_gm === true) {
+      byMode.gauntlet = ACHIEVEMENTS_DB.filter(_isGauntletAch);
+      await Promise.all(byMode.gauntlet.map(achievementHasImage));
+    }
     const renderGrid = () => {
-      achievementsEl.innerHTML = _renderAchievementsHTML(_cachedAchievements, available);
+      achievementsEl.innerHTML = _renderAchievementsHTML(_cachedAchievements, byMode[_achTab]);
       _bindAchievementEvents();
     };
+    _initAchTabs(byMode.gauntlet.length > 0, renderGrid);
     renderGrid();
 
     const filterEl = document.getElementById('ach-only-unlocked');
@@ -1438,7 +1454,7 @@ async function initProfilePage() {
     // Necesita la base de juegos (~100 KB), que el perfil no carga de inicio: solo se pide en segundo plano
     // si hay algún logro de ese tipo visible y sin conseguir.
     const have = new Set(_cachedAchievements.map(u => u.achievement_id));
-    if (available.some(a => /^(tag|track|dev)_/.test(a.id) && !have.has(a.id))) {
+    if (byMode.daily.some(a => /^(tag|track|dev)_/.test(a.id) && !have.has(a.id))) {
       _loadGameDb()
         .then(() => checkTagAchievements())
         .then(async () => { _cachedAchievements = await authGetAchievements(); renderGrid(); })
@@ -1655,12 +1671,9 @@ async function _backfillAchievements() {
 
   if (granted.length) {
     for (const id of granted) _showAchievementToast(id);
-    const achievementsEl = document.getElementById('achievements-grid');
-    if (achievementsEl && typeof ACHIEVEMENTS_DB !== 'undefined') {
-      const unlocked = await authGetAchievements();
-      _cachedAchievements = unlocked;
-      achievementsEl.innerHTML = _renderAchievementsHTML(unlocked, await getAvailableAchievements());
-      _bindAchievementEvents();
+    if (_achGridRender) {
+      _cachedAchievements = await authGetAchievements();
+      _achGridRender();
     }
   }
 }
@@ -1872,10 +1885,58 @@ function _loadGameDb() {
 }
 
 // Categorías de la sección de trofeos, en orden. Los especiales van al final, tras la línea de puntos.
-const _ACH_CATEGORIES = ['general', 'perfect', 'ranking', 'genre', 'music', 'company', 'gauntlet', 'secret', 'special'];
+const _ACH_CATEGORIES = ['general', 'perfect', 'ranking', 'genre', 'music', 'company', 'secret', 'special'];
+const _isGauntletAch = a => a.id.startsWith('gauntlet_');
 function _achCategory(a) {
   if (a.hidden) return 'secret';
-  return { perfect: 'perfect', week: 'ranking', tag: 'genre', track: 'music', dev: 'company', gauntlet: 'gauntlet', special: 'special' }[a.id.split('_')[0]] || 'general';
+  return { perfect: 'perfect', week: 'ranking', tag: 'genre', track: 'music', dev: 'company', special: 'special' }[a.id.split('_')[0]] || 'general';
+}
+
+// Pestañas de la bandeja de trofeos: una por modo de juego. Si no hay trofeos del Desafío que enseñar, no salen
+let _achTab = 'daily';
+function _initAchTabs(show, renderGrid) {
+  const tabsEl = document.getElementById('ach-tabs');
+  const panel  = document.getElementById('achievements-grid');
+  if (!tabsEl) return;
+  tabsEl.hidden = !show;
+  if (!show) {
+    _achTab = 'daily';
+    ['role', 'tabindex', 'aria-labelledby'].forEach(n => panel.removeAttribute(n));
+    return;
+  }
+  const tabs = [...tabsEl.querySelectorAll('[role="tab"]')];
+  const mark = () => {
+    for (const tab of tabs) {
+      const on = tab.dataset.tab === _achTab;
+      tab.setAttribute('aria-selected', on);
+      tab.tabIndex = on ? 0 : -1;
+    }
+    panel.setAttribute('role', 'tabpanel');
+    panel.tabIndex = 0;
+    panel.setAttribute('aria-labelledby', `ach-tab-${_achTab}`);
+    // data-i18n también cambia, para que siga bien al cambiar de idioma
+    const sub = document.getElementById('ach-sub');
+    sub.dataset.i18n = _achTab === 'gauntlet' ? 'ach_gauntlet_sub' : 'profile_achievements_sub';
+    sub.textContent = t(sub.dataset.i18n);
+  };
+  const select = tab => {
+    if (tab.dataset.tab === _achTab) return;
+    _achTab = tab.dataset.tab;
+    mark();
+    renderGrid();
+  };
+  mark();
+  tabsEl.onclick = e => { const tab = e.target.closest('[role="tab"]'); if (tab) select(tab); };
+  // Con el teclado, las flechas cambian de pestaña
+  tabsEl.onkeydown = e => {
+    const i = tabs.indexOf(e.target);
+    const next = { ArrowRight: i + 1, ArrowLeft: i - 1, Home: 0, End: tabs.length - 1 }[e.key];
+    if (i < 0 || next === undefined) return;
+    e.preventDefault();
+    const tab = tabs[(next + tabs.length) % tabs.length];
+    tab.focus();
+    select(tab);
+  };
 }
 
 // Progreso de un logro por niveles: { cur, goal } o null si no se sabe.
@@ -1917,6 +1978,7 @@ function _renderAchievementsHTML(unlocked, available) {
       _profile?.selected_avatar === a.image ? 'achievement-card--selected' : '', detailed ? 'achievement-row' : ''].filter(Boolean).join(' ');
     const icon = isHidden
       ? `<div class="achievement-card__mystery">?</div>`
+      : achievementImageMissing(a) ? `<div class="achievement-card__mystery">${_ICON_GAUNTLET}</div>`  // provisional (solo GM)
       : `<img class="achievement-card__img" src="img/achievements/${_esc(a.image)}" alt="${name}" loading="lazy">`;
     // El "???" del código Konami abre un mando para introducirlo (la pista de que hay que hacer algo)
     const konami = a.id === 'easter_konami' && !isUnlocked ? ' data-konami="1"' : '';

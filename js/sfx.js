@@ -88,10 +88,15 @@ const SFX = {
     for (const [f, d] of [[523, 0.2], [659, 0.3], [784, 0.4], [1047, 0.52]]) _tone({ f, at: at + d, len: 0.35, vol: 0.22 });
   },
   // Papel que se corta y una campanita
-  ticket() {
-    _noise({ len: 0.05, vol: 0.13, filter: ['highpass', 2500] });
-    _noise({ at: 0.06, len: 0.1, vol: 0.13, filter: ['highpass', 3500] });
-    _tone({ f: 988, at: 0.15, len: 0.35, vol: 0.08, type: 'sine' });
+  ticket({ at = 0 }) {
+    _noise({ at, len: 0.05, vol: 0.13, filter: ['highpass', 2500] });
+    _noise({ at: at + 0.06, len: 0.1, vol: 0.13, filter: ['highpass', 3500] });
+    _tone({ f: 988, at: at + 0.15, len: 0.35, vol: 0.08, type: 'sine' });
+  },
+  // Última vida: notas que bajan despacio
+  gameOver({ at = 0 }) {
+    for (const [f, d] of [[392, 0], [330, 0.32], [262, 0.64]]) _tone({ f, at: at + d, len: 0.5, vol: 0.16 });
+    _tone({ f: 196, to: 98, at: at + 1, len: 1.4, vol: 0.2, type: 'sawtooth', cut: 600 });
   },
   error() {
     _tone({ f: 196, len: 0.11, vol: 0.12, type: 'square', cut: 900 });

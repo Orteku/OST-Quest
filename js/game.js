@@ -453,68 +453,6 @@ function openGuessModal(gi, cv, ci) {
 
 // ─── Tutorial ────────────────────────────────────────────────────────────────
 
-function openTutorialModal() {
-  document.getElementById('modal-inner').innerHTML = `
-    <button class="modal__close-x" id="tutorial-close">&times;</button>
-    <div class="modal__body">
-      <h2 class="modal__tutorial-title">${t('tutorial_title')}</h2>
-      <ul class="tutorial-steps">
-        <li>
-          <span class="tutorial-step__icon"><svg viewBox="0 0 24 24" fill="currentColor" width="14" height="14"><polygon points="7,3 21,12 7,21"/></svg></span>
-          <div><strong>${t('tutorial_listen_h')}</strong><p>${withIcons(t('tutorial_listen_b'))}</p></div>
-        </li>
-        <li>
-          <span class="tutorial-step__icon">?</span>
-          <div><strong>${t('tutorial_guess_h')}</strong><p>${t('tutorial_guess_b')}</p></div>
-        </li>
-        <li>
-          <span class="tutorial-step__icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" width="16" height="16"><path d="M8 21h8M12 17v4M17 4h3v3c0 2.8-2.2 5-5 5M7 4H4v3c0 2.8 2.2 5 5 5"/><path d="M7 4h10v6a5 5 0 01-10 0V4z"/></svg></span>
-          <div><strong>${t('tutorial_ach_h')}</strong><p>${t('tutorial_ach_b')}</p></div>
-        </li>
-      </ul>
-      <hr class="tutorial-divider">
-      <div class="tutorial-btns">
-        <div class="tutorial-btn-item">
-          <span class="tutorial-step__icon">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" width="18" height="18">
-              <path d="M6 2c-1.1 0-2 .9-2 2v16c0 1.1.9 2 2 2h12c1.1 0 2-.9 2-2V8l-6-6H6z"/>
-              <path d="M14 2v6h6"/>
-              <line x1="8" y1="13" x2="16" y2="13"/>
-              <line x1="8" y1="17" x2="13" y2="17"/>
-            </svg>
-          </span>
-          <div><strong>${t('tutorial_archive_h')}</strong><p>${t('tutorial_archive_b')}</p></div>
-        </div>
-        <div class="tutorial-btn-item">
-          <span class="tutorial-step__icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" width="18" height="18"><path d="M9 20V8h6v12M3 20v-7h6M15 20v-4h6v4M2 20h20"/></svg></span>
-          <div><strong>${t('tutorial_ranking_h')}</strong><p>${t('tutorial_ranking_b')}</p></div>
-        </div>
-        <div class="tutorial-btn-item">
-          <span class="tutorial-step__icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" width="18" height="18"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 3.6-7 8-7s8 3 8 7"/></svg></span>
-          <div><strong>${t('tutorial_stats_h')}</strong><p>${t('tutorial_stats_b')}</p></div>
-        </div>
-      </div>
-    </div>`;
-
-  document.getElementById('tutorial-close').addEventListener('click', () => {
-    localStorage.setItem('ostquest_tutorial', '1');
-    closeModal();
-  });
-  openModal();
-}
-
-function toggleTutorialPanel() {
-  const panel = document.getElementById('tutorial-panel');
-  const btn = document.getElementById('btn-help');
-  if (!panel) { openTutorialModal(); return; }
-  const isOpen = !panel.classList.contains('is-open');
-  document.documentElement.style.setProperty('--tp-height', isOpen ? `${panel.scrollHeight}px` : '0px');
-  panel.classList.toggle('is-open', isOpen);
-  panel.setAttribute('aria-hidden', isOpen ? 'false' : 'true');
-  btn?.classList.toggle('is-active', isOpen);
-  if (isOpen) localStorage.setItem('ostquest_tutorial', '1');
-}
-
 // ─── Media widget helpers ─────────────────────────────────────────────────────
 
 const _PLAY_SM    = `<svg viewBox="0 0 24 24" fill="currentColor" width="14" height="14"><polygon points="7,3 21,12 7,21"/></svg>`;
@@ -1267,18 +1205,7 @@ document.addEventListener('DOMContentLoaded', async () => {
   await siteI18nReady;
   const today = getGameDay();
 
-  // Ayuda: panel del tutorial bajo el header
-  document.getElementById('btn-help').addEventListener('click', toggleTutorialPanel);
-  document.addEventListener('click', e => {
-    const panel = document.getElementById('tutorial-panel');
-    if (!panel?.classList.contains('is-open')) return;
-    if (document.getElementById('btn-help').contains(e.target)) return;
-    if (panel.contains(e.target)) return;
-    panel.classList.remove('is-open');
-    panel.setAttribute('aria-hidden', 'true');
-    document.documentElement.style.setProperty('--tp-height', '0px');
-    document.getElementById('btn-help')?.classList.remove('is-active');
-  });
+  initTutorialPanel('ostquest_tutorial');
 
   const _params = new URLSearchParams(location.search);
   if (_params.has('gm')) {
@@ -1287,15 +1214,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     const _open = _params.get('open');
     const _date = _params.get('date');
     if (!localStorage.getItem('ostquest_tutorial') && !_open && !_date) {
-      const _tp = document.getElementById('tutorial-panel');
-      if (_tp) {
-        document.documentElement.style.setProperty('--tp-height', `${_tp.scrollHeight}px`);
-        _tp.classList.add('is-open');
-        _tp.setAttribute('aria-hidden', 'false');
-        document.getElementById('btn-help')?.classList.add('is-active');
-      } else {
-        openTutorialModal();
-      }
+      setTutorialPanel(true);
     }
     if (_date) {
       await openArchiveDay(_date);

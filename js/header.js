@@ -43,9 +43,35 @@ function _siteHeaderHTML() {
       <button class="today-btn" id="btn-today" data-i18n="btn_today">Hoy</button>
       <button class="icon-btn" id="btn-archive" data-i18n-aria="btn_archive_label" aria-label="Quest Log">${_ICON_ARCHIVE}</button>
       <a class="icon-btn" id="btn-ranking" href="ranking" data-i18n-aria="ranking_title" aria-label="Ranking" title="Ranking">${_ICON_RANKING}</a>
+      <a class="icon-btn" id="btn-gauntlet" href="gauntlet" data-i18n-aria="gauntlet_title" aria-label="Desafío" title="Desafío" hidden>${_ICON_GAUNTLET}<span class="icon-btn__badge" data-tickets></span></a>
       <button class="icon-btn" id="btn-auth" aria-label="Cuenta"></button>
     </div>
   </header>`;
+}
+
+// ─── Ayuda: panel desplegable bajo el header (juego y modo desafío) ────────────
+// Cada página escribe el suyo dentro de #site-header: <section id="tutorial-panel"> y <button id="btn-help">
+
+function setTutorialPanel(open) {
+  const panel = document.getElementById('tutorial-panel');
+  document.documentElement.style.setProperty('--tp-height', open ? `${panel.scrollHeight}px` : '0px');
+  panel.classList.toggle('is-open', open);
+  panel.setAttribute('aria-hidden', String(!open));
+  document.getElementById('btn-help').classList.toggle('is-active', open);
+}
+
+// seenKey: clave de localStorage que recuerda que ya se ha abierto la ayuda
+function initTutorialPanel(seenKey) {
+  const panel = document.getElementById('tutorial-panel');
+  const btn   = document.getElementById('btn-help');
+  btn.addEventListener('click', () => {
+    const open = !panel.classList.contains('is-open');
+    setTutorialPanel(open);
+    if (open) localStorage.setItem(seenKey, '1');
+  });
+  document.addEventListener('click', e => {
+    if (panel.classList.contains('is-open') && !btn.contains(e.target) && !panel.contains(e.target)) setTutorialPanel(false);
+  });
 }
 
 function _siteControlsHTML() {

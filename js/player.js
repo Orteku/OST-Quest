@@ -60,6 +60,9 @@ function _startPreview(onEnd, ms = PREVIEW_MS - FADE_MS) {
   }, ms);
 }
 
+// Baja la música poco a poco (FADE_MS) y la para
+const fadeOutTrack = onEnd => _startPreview(onEnd, 0);
+
 function _cleanupPreview() {
   clearTimeout(_previewStopTimer);
   clearInterval(_previewFadeInterval);

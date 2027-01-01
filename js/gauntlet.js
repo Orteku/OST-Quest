@@ -36,6 +36,8 @@ const GT = {
   // Después se va complicando: los juegos de esa popularidad salen cada vez menos desde la ronda from, y nunca desde to
   fade: { 6: { from: 10, to: 30 }, 5: { from: 20, to: 40 }, 4: { from: 30, to: 50 }, 3: { from: 40, to: 60 } },
   nextOk: 2500, nextFail: 4500, nextChest: 1500,   // ms hasta la siguiente ronda
+  nextEnd: 4500,        // … y desde que se pierde la última vida hasta el resultado
+  ticketMs: 1400,       // lo que dura la animación de gastar el ticket (CSS: gauntlet-stub, gauntlet-torn)
 };
 
 // decay: lo que baja la barra por segundo en ese rango. spin: segundos por vuelta del vinilo
@@ -55,7 +57,7 @@ let tickets = GT.tickets; // cuando se abra al público los llevará el worker
 let run     = null;      // run en curso
 let reserve = [];        // canciones con fragmento ya guardado: [{ game, trackIndex, hash }]
 let blocked = new Set(); // juegos de las quests de hoy y mañana: no salen como respuesta
-let view = 'start';   // start | preparing | play | end | error | locked
+let view = 'start';   // start | spending (ticket) | preparing | play | end | error | locked
 
 const $root = document.getElementById('gauntlet');
 
@@ -186,7 +188,7 @@ function onQueueChange(r) {
   if (r.broken && !r.queue.length && (view === 'preparing' || r.waiting)) {
     // Con la run empezada se conserva lo conseguido; si no llegó a empezar, se devuelve el ticket
     if (r.round) return endRun(false, t('gauntlet_error'));
-    closeRun(r); run = null; tickets++; view = 'error'; return render();
+    closeRun(r); run = null; tickets++; showTickets(tickets); view = 'error'; return render();
   }
   if (view === 'preparing') {
     // La primera ronda siempre es la fácil: no se empieza sin ella
@@ -201,7 +203,7 @@ function onQueueChange(r) {
 // ─── Run ──────────────────────────────────────────────────────────────────────
 
 // Botón de empezar: gasta un ticket y arranca la run
-let _starting = false;
+let _starting = false, _reserveReady = null;
 async function useTicket(btn) {
   if (_starting) return;
   if (tickets < 1) {
@@ -213,14 +215,28 @@ async function useTicket(btn) {
     return;
   }
   _starting = true;
+  btn.disabled = true;
   tickets--;
-  sfx('ticket');
-  btn.classList.add('gauntlet__cta--used');
-  document.getElementById('gt-tickets').textContent = fmtTickets();
-  try {
-    await Promise.all([view === 'end' && loadReserve(), new Promise(done => setTimeout(done, 450))]);
-  } finally { _starting = false; }
-  startRun();
+  showTickets(tickets);
+  sfx('ticket', { at: 0.35 });
+  document.getElementById('gt-ticket').classList.add('gauntlet-ticket--used');
+  // Las canciones se van preparando mientras se ve la animación
+  const shown = new Promise(done => setTimeout(done, calm.matches ? 300 : GT.ticketMs));
+  try { await _reserveReady; } catch {}
+  const r = startRun();
+  await shown;
+  _starting = false;
+  view = 'preparing';
+  render();
+  onQueueChange(r);
+}
+
+// Del resultado a la pantalla de inicio
+function backToStart() {
+  _reserveReady = loadReserve();
+  view = 'start';
+  render();
+  document.getElementById('gt-start').focus({ preventScroll: true });
 }
 
 function startRun() {
@@ -232,11 +248,11 @@ function startRun() {
     hits: 0, bestStreak: 0, maxRank: 0, multSum: 0, times: [], chests: 0, chosen: { sword: 0, shield: 0, points: 0 }, chestAt: 0, fx: {},
     cur: null, result: null, playing: false, heardAt: 0, tickAt: 0, pick: null, paused: false, nextTimer: null,
   };
-  view = 'preparing';
-  render();
+  view = 'spending';
   fillQueue(run);
   const r = run;
   setTimeout(() => onQueueChange(r), GT.startMaxWait + 50);
+  return r;
 }
 
 function closeRun(r) {
@@ -366,10 +382,19 @@ function guess(cover, at) {
     if (swordLost) sfx('swordLost', { at: 0.12 });
     if (rankIndex(r.style) < before) sfx('rankDown', { rank: rankIndex(r.style), at: 0.45 });
     r.result = { hit, blocked: blockedHit, swordLost };
+    if (r.lives <= 0) dimForEnd(r);
   }
   if (at) showHitPopup(hit, at);
   render();
   scheduleNext();
+}
+
+// Última vida: todo se oscurece menos los corazones y la portada correcta, y la música se va apagando
+function dimForEnd(r) {
+  const cur = r.cur;
+  $root.classList.add('gauntlet--ending');
+  sfx('gameOver', { at: 0.7 });
+  if (r.playing) fadeOutTrack(() => { if (r.cur === cur && !r.over) { stopTrack(); setPlaying(false); } });
 }
 
 // El mismo HIT / MISS flotante de la quest del día
@@ -415,7 +440,7 @@ function scheduleNext() {
   const r = run;
   clearTimeout(r.nextTimer);
   if (isChoosing(r) || (r.paused && r.lives > 0)) return;
-  const ms = r.result.chest ? GT.nextChest : r.result.hit ? GT.nextOk : GT.nextFail;
+  const ms = r.lives <= 0 ? GT.nextEnd : r.result.chest ? GT.nextChest : r.result.hit ? GT.nextOk : GT.nextFail;
   r.nextTimer = setTimeout(advance, ms);
   const btn = document.getElementById('gt-next');
   if (btn) { btn.style.setProperty('--next-ms', ms + 'ms'); btn.classList.add('gauntlet__next--auto'); }
@@ -445,6 +470,7 @@ function endRun(quitted, note = '') {
   closeRun(run);
   view = 'end';
   render();
+  $root.classList.remove('gauntlet--ending');
 }
 
 // ─── Pintado ──────────────────────────────────────────────────────────────────
@@ -463,7 +489,6 @@ const _preloaded = [...GT_RANKS.map((_, i) => rankImg(i)), ...['chest', 'chest-o
 
 
 const fmtMult = m => '×' + m.toLocaleString(document.documentElement.lang, { maximumFractionDigits: 2 });
-const fmtTickets = () => tickets === Infinity ? '∞' : String(tickets);
 const fmtNum  = n => n.toLocaleString(document.documentElement.lang);
 
 function render() {
@@ -475,22 +500,23 @@ function render() {
     return panel(`<p class="gauntlet__text">${t('gauntlet_preparing')}</p><div class="gauntlet__prep"><i id="gt-prep"></i></div>`);
   }
   panel(`${view === 'error' ? `<p class="gauntlet__text gauntlet__text--error">${t('gauntlet_error')}</p>` : ''}
-    <ul class="gauntlet__rules">${t('gauntlet_intro')}</ul>
-    ${ticketHTML('gauntlet_start')}
-    <p class="gauntlet__keys">${t('gauntlet_keys')}</p>`);
-  bindTicket();
-}
-
-// Tickets que quedan y botón que gasta uno: sale antes de la primera run y al terminar cada una
-function ticketHTML(key) {
-  return `<p class="gauntlet__tickets">${img('ticket')} ${t('gauntlet_tickets')}: <strong id="gt-tickets">${fmtTickets()}</strong></p>
-    <button class="btn gauntlet__cta" id="gt-start">${t(key)}<span class="gauntlet__cost">−1 ${img('ticket')}</span></button>
-    <p class="gauntlet__text gauntlet__text--error gauntlet__no-tickets" id="gt-no-tickets" role="alert" hidden>${t('gauntlet_no_tickets')}</p>`;
-}
-function bindTicket() {
+    <div class="gauntlet-ticket" id="gt-ticket" aria-hidden="true">${img('ticket', 'gauntlet-ticket__body')}${img('ticket', 'gauntlet-ticket__stub')}</div>
+    <p class="gauntlet__text">${t('gauntlet_spend')}</p>
+    <button class="btn gauntlet__cta" id="gt-start">${t('gauntlet_start')}</button>
+    <p class="gauntlet__text gauntlet__text--error gauntlet__no-tickets" id="gt-no-tickets" role="alert" hidden>${t('gauntlet_no_tickets')}</p>
+    ${ticketsLeftHTML()}
+    <button type="button" class="gauntlet__how" id="gt-how">${t('tutorial_title')}</button>`);
   const btn = document.getElementById('gt-start');
   btn.addEventListener('click', () => useTicket(btn));
+  document.getElementById('gt-how').addEventListener('click', e => {
+    e.stopPropagation();   // un clic fuera del panel lo cierra
+    setTutorialPanel(true);
+    scrollTo({ top: 0, behavior: 'smooth' });
+  });
 }
+
+// Tickets que quedan: en la pantalla de inicio y en el resultado
+const ticketsLeftHTML = () => `<p class="gauntlet__tickets">${img('ticket')} ${t('gauntlet_tickets')}: <strong data-tickets>${fmtTickets(tickets)}</strong></p>`;
 
 function renderPlay() {
   const r = run, cur = r.cur, res = r.result;
@@ -663,8 +689,9 @@ function renderEnd() {
     </div>
     ${r.chests ? `<p class="gauntlet__keys">${t('gauntlet_chosen')}: ${Object.entries(r.chosen).filter(([, n]) => n).map(([o, n]) => `${t('gauntlet_' + o)} ×${n}`).join(' · ') || '–'}</p>` : ''}
     ${r.swapped ? `<p class="gauntlet__keys">${t('gauntlet_swapped').replace('{n}', r.swapped)}</p>` : ''}
-    ${ticketHTML('gauntlet_again')}</section>`;
-  bindTicket();
+    ${ticketsLeftHTML()}
+    <button class="btn gauntlet__cta" id="gt-again">${t('gauntlet_again')}</button></section>`;
+  document.getElementById('gt-again').addEventListener('click', backToStart);
 }
 
 // ─── Arranque ─────────────────────────────────────────────────────────────────
@@ -695,6 +722,8 @@ document.addEventListener('keydown', e => {
   else if (e.key === 'Enter' && run.pick) { e.preventDefault(); advance(); }
 });
 
+const TUTORIAL_KEY = 'ostquest_tutorial_gauntlet';   // la ayuda se abre sola la primera vez
+
 (async () => {
   await siteAuthReady;
   initVolumeControl();
@@ -708,5 +737,8 @@ document.addEventListener('keydown', e => {
     await loadReserve();
   }
   render();
+  initTutorialPanel(TUTORIAL_KEY);
+  if (view === 'locked') document.getElementById('btn-help').hidden = true;
+  else if (!localStorage.getItem(TUTORIAL_KEY)) { setTutorialPanel(true); localStorage.setItem(TUTORIAL_KEY, '1'); }
   document.addEventListener('langchange', render);
 })();

@@ -150,6 +150,20 @@ body.has-special-label .site-tagline { font-size: 9px; }
 }
 .icon-btn:hover { background: #2a2b33; color: #ddd9cf; }
 .icon-btn svg { width: 18px; height: 18px; }
+.icon-btn[hidden] { display: none; }
+/* Desafío: el número de tickets va en la esquina del icono */
+#btn-gauntlet { position: relative; }
+.icon-btn__badge {
+  position: absolute; top: -4px; right: -4px; min-width: 16px; height: 16px; padding: 0 4px; border-radius: 8px;
+  display: grid; place-items: center; background: #7d2fb8; color: #fff; font-size: 11px; font-weight: 700; line-height: 1;
+}
+body[data-page="gauntlet"] #btn-gauntlet { color: #b8e030; }
+body.theme--light[data-page="gauntlet"] #btn-gauntlet { color: #4a6c10; }
+/* En móvil sobra el nombre: el avatar ya dice que hay sesión, y así caben todos los botones en una fila */
+@media (max-width: 520px) {
+  .auth-btn__username { display: none; }
+  #btn-auth.auth-btn--in { padding: 0 5px; }
+}
 
 @property --tp-height {
   syntax: '<length>';
@@ -1731,11 +1745,40 @@ body.theme--light .auth-btn--in { color: #4a6c10; }
   line-height: 1;
 }
 body.theme--light .auth-btn__avatar { background: #4a6c10; color: #fff; }
+/* Móvil estrecho: logo y botones algo más justos para que no salte ninguno a otra fila */
+@media (max-width: 400px) {
+  .site-header { gap: 6px; }
+  .site-banner { max-width: 41vw; }
+  .site-header .site-header__right { gap: 3px; }
+  .site-header .icon-btn { width: 32px; }
+  .site-header #btn-auth.auth-btn--in { width: auto; padding: 0 3px; }
+}
 .auth-btn__avatar-img {
   width: 26px; height: 26px; border-radius: 50%; object-fit: cover;
 }
 
 /* ─── Logros ────────────────────────────────────────────────────────────────── */
+/* Pestañas de la bandeja de trofeos: la activa comparte fondo con ella y tapa su borde de arriba */
+.ach-tabs { display: flex; gap: 4px; }
+.ach-tabs[hidden] { display: none; }
+.ach-tabs:not([hidden]) + .achievements-grid { border-top-left-radius: 0; }
+.ach-tab {
+  position: relative; padding: 9px 20px 8px; border-radius: 10px 10px 0 0;
+  background: #1b1c21; color: #8a8a94; box-shadow: inset 0 1px 0 rgba(255,255,255,0.05);
+  font-family: 'Barlow Condensed', sans-serif; font-size: 15px; font-weight: 700; letter-spacing: 1px; text-transform: uppercase;
+  cursor: pointer; transition: color 0.14s;
+}
+.ach-tab:hover { color: #ddd9cf; }
+.ach-tab[aria-selected="true"] { background: #101114; color: #b8e030; box-shadow: inset 0 3px 6px -2px rgba(0,0,0,0.65); }
+.ach-tab[aria-selected="true"]::after {
+  content: ''; position: absolute; inset: 100% 0 auto; height: 12px; background: inherit; pointer-events: none;
+}
+.ach-tab:focus-visible { outline: 2px solid #b8e030; outline-offset: -3px; }
+body.theme--light .ach-tab { background: #eceae4; color: #62626e; box-shadow: inset 0 1px 0 #fff; }
+body.theme--light .ach-tab:hover { color: #1e1d28; }
+body.theme--light .ach-tab[aria-selected="true"] { background: #dcd9d1; color: #3a5810; box-shadow: inset 0 3px 6px -2px rgba(0,0,0,0.14); }
+body.theme--light .ach-tab:focus-visible { outline-color: #4a6c10; }
+
 /* Bandeja hundida donde se colocan los trofeos */
 .achievements-grid {
   padding: 18px 20px 22px;
@@ -1885,6 +1928,7 @@ body.theme--light .ach-tooltip__desc { color: #7a7a88; }
   box-shadow: 0 0 0 2px #b8e030, 0 0 12px rgba(184,224,48,0.45), 0 3px 0 2px var(--ring-edge);
 }
 
+.achievement-card__mystery svg { width: 42%; }
 body.theme--light .achievement-card__mystery { color: #b0aea6; background: #e6e3dc; box-shadow: inset 0 2px 4px rgba(0,0,0,0.12); }
 body.theme--light .achievement-card--selected .achievement-card__img { box-shadow: 0 0 0 2px #4a6c10, 0 0 10px rgba(74,108,16,0.35), 0 3px 0 2px var(--ring-edge); }
 
@@ -2873,6 +2917,7 @@ body.theme--light .ach-sheet__avatar-btn { background: #4a6c10; color: #fff; --k
 .pcard--compact .pcard__rank-pts { font-size: 16px; margin-left: 2px; }
 .pcard--compact .pcard__stat strong { font-size: 19px; }
 .pcard--compact .pcard__stat span { font-size: 12px; }
+.pcard__stat--tickets img { width: 20px; height: auto; align-self: center; }
 @media (max-width: 520px) {
   .profile-wrap { margin-top: 12px; gap: 20px; }
 }
@@ -3343,20 +3388,54 @@ body.theme--light .frame-test__item[aria-pressed="true"] { border-color: #4a6c10
 .gauntlet__title { font-family: 'Barlow Condensed', sans-serif; font-size: 28px; font-weight: 800; text-align: center; margin-bottom: 14px; }
 .gauntlet__text { text-align: center; color: #a0a0aa; line-height: 1.5; margin-bottom: 14px; }
 .gauntlet__text--error { color: #f06060; }
-.gauntlet__rules { display: grid; gap: 10px; font-size: 15px; line-height: 1.45; color: #a0a0aa; margin-bottom: 20px; }
-.gauntlet__rules strong { color: #ddd9cf; font-weight: 600; }
 .gauntlet__keys { font-size: 12px; color: #7a7a88; text-align: center; margin-top: 16px; }
 .gauntlet__cta { background: #b8e030; color: #16171a; --k-e: #5e7413; --k-hl: rgba(255,255,255,0.45); }
 .gauntlet__tickets { display: flex; align-items: center; justify-content: center; gap: 6px; font-size: 14px; color: #a0a0aa; margin: 18px 0 10px; }
 .gauntlet__tickets strong { color: #ddd9cf; font-size: 17px; line-height: 1; }
 .gauntlet__tickets img { width: 32px; height: auto; }
-.gauntlet__cost { display: inline-flex; align-items: center; gap: 3px; margin-left: 10px; }
-.gauntlet__cost img { width: 24px; height: auto; }
 .gauntlet__no-tickets { margin: 12px 0 0; }
 .gauntlet__cta--denied { animation: gauntlet-denied 0.3s; }
-.gauntlet__cta--used .gauntlet__cost { animation: gauntlet-spent 0.4s ease-in both; }
 @keyframes gauntlet-denied { 25%, 75% { transform: translateX(-4px); } 50% { transform: translateX(4px); } }
-@keyframes gauntlet-spent { to { transform: translateY(-14px) rotate(8deg); opacity: 0; } }
+/* Ticket de la pantalla de inicio: el mismo dibujo dos veces, recortado por la línea de puntos. Al usarlo se corta por ahí */
+.gauntlet-ticket { position: relative; width: 190px; aspect-ratio: 128 / 119; margin: 4px auto 14px; }
+.gauntlet-ticket img { position: absolute; inset: 0; width: 100%; height: 100%; }
+.gauntlet-ticket__body { clip-path: polygon(0 0, 52.8% 0, 100% 55.3%, 100% 100%, 0 100%); }
+.gauntlet-ticket__stub { clip-path: polygon(52.8% 0, 100% 0, 100% 55.3%); transform-origin: 86% 39%; }
+.gauntlet-ticket--used .gauntlet-ticket__stub { animation: gauntlet-stub 1.3s both; }
+.gauntlet-ticket--used .gauntlet-ticket__body { animation: gauntlet-torn 1.4s both; }
+@keyframes gauntlet-stub {
+  0%   { transform: none; animation-timing-function: ease-in; }
+  27%  { transform: rotate(10deg); }
+  45%  { transform: translate(14%, -10%) rotate(26deg); opacity: 1; animation-timing-function: ease-in; }
+  100% { transform: translate(34%, 46%) rotate(95deg); opacity: 0; }
+}
+@keyframes gauntlet-torn {
+  0%   { transform: none; }
+  27%  { transform: rotate(-2deg); }
+  36%  { transform: translate(-3%, 3%) rotate(-5deg); filter: brightness(1.6); }
+  60%  { transform: none; filter: none; opacity: 1; animation-timing-function: ease-in; }
+  100% { transform: scale(1.25); opacity: 0; }
+}
+.gauntlet__how { display: block; margin: 14px auto 0; color: #8a8a96; font-size: 14px; font-family: inherit; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.gauntlet__how:hover { color: #ddd9cf; }
+body.theme--light .gauntlet__how { color: #62626e; }
+body.theme--light .gauntlet__how:hover { color: #1e1d28; }
+
+/* Final de la run: la página se oscurece y quedan a la vista los corazones, la portada correcta y el botón */
+.gauntlet::before {
+  content: ''; position: fixed; inset: 0; z-index: 220; background: #08080b; opacity: 0; pointer-events: none; transition: opacity 0.5s;
+}
+.gauntlet--ending::before { opacity: 0.88; pointer-events: auto; transition-duration: 1.8s; }
+.gauntlet--ending :is(.gauntlet__lives, .cover-item--answer, .gauntlet__actions) { position: relative; z-index: 221; }
+.gauntlet--ending .gauntlet__ghost--heart { animation-duration: 1.8s; }
+body.theme--light .gauntlet--ending .gauntlet__result--miss { color: #f06060; }
+body.theme--light .gauntlet--ending .gauntlet__lives .gauntlet__heart--lost { color: #4a4b55; }
+.gauntlet__panel--end { animation: gauntlet-fade 0.6s both; }
+
+/* Ayuda del modo desafío: iconos con las imágenes del juego */
+.tutorial-panel--gauntlet .tutorial-step__icon img { width: 24px; height: 24px; object-fit: contain; }
+.tutorial-panel--gauntlet .tutorial-steps li:first-child .tutorial-step__icon { color: #e04848; background: rgba(224,72,72,0.14); }
+@media (hover: none) { .tutorial-btn-item--keys { display: none; } }
 .gauntlet__prep { height: 10px; border-radius: 5px; background: var(--well-bg); box-shadow: var(--well-shadow); overflow: hidden; }
 .gauntlet__prep i { display: block; height: 100%; width: 0; background: #b8e030; transition: width 0.3s; }
 
@@ -3527,8 +3606,7 @@ body.theme--light .frame-test__item[aria-pressed="true"] { border-color: #4a6c10
 .gauntlet__boxes { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
 
 body.theme--light :is(.gauntlet__panel, .gauntlet__hud) { background: #eceae4; }
-body.theme--light .gauntlet__rules strong { color: #2a2a30; }
-body.theme--light :is(.gauntlet__text, .gauntlet__rules, .gauntlet__points span, .gauntlet__streak, .gauntlet__foot, .gauntlet__keys, .gauntlet__total span) { color: #62626e; }
+body.theme--light :is(.gauntlet__text, .gauntlet__points span, .gauntlet__streak, .gauntlet__foot, .gauntlet__keys, .gauntlet__total span) { color: #62626e; }
 body.theme--light :is(.gauntlet__heart--lost, .gauntlet__shield:not(.gauntlet__shield--on), .gauntlet__sword:not(.gauntlet__sword--on)) { color: #c4c1b8; }
 body.theme--light :is(.gauntlet__total, .gauntlet__result--hit) { color: #4a6c10; }
 body.theme--light :is(.gauntlet__text--error, .gauntlet__result--miss) { color: #b02020; }
@@ -3580,6 +3658,6 @@ body.theme--light .gauntlet__tickets strong { color: #2a2a30; }
     max-width: clamp(220px, (100dvh - 576px) / 1.4, 330px); }
 }
 @media (prefers-reduced-motion: reduce) {
-  .gauntlet-chest, .gauntlet-chest__box::before, .gauntlet-chest__box img, .gauntlet__ghost, .gauntlet__gain, .gauntlet__cta--denied, .gauntlet__cta--used .gauntlet__cost { animation-duration: 0.01s; animation-delay: 0s; }
+  .gauntlet-chest, .gauntlet-chest__box::before, .gauntlet-chest__box img, .gauntlet__ghost, .gauntlet__gain, .gauntlet__cta--denied, .gauntlet-ticket img, .gauntlet__panel--end { animation-duration: 0.01s; animation-delay: 0s; }
   .gauntlet__hud:not([data-rank="D"]) .gauntlet__vinyl, .gauntlet__hud:not([data-rank="D"]) .gauntlet__vinyl::after, .gauntlet__hud[data-rank^="S"] .gauntlet__letter i { animation: none; }
 }
