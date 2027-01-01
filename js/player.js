@@ -36,7 +36,7 @@ function _applyFadeRatio(ratio) {
   if (_audioEl) _audioEl.volume = (gameVolume * ratio) / 100;
 }
 
-function _startPreview(onEnd, ms = PREVIEW_MS - FADE_MS) {
+function _startPreview(onEnd, ms = PREVIEW_MS - FADE_MS, fadeMs = FADE_MS) {
   _cleanupPreview();
   _previewOnEnd     = onEnd;
   _previewFadeAt    = performance.now() + ms;
@@ -56,12 +56,12 @@ function _startPreview(onEnd, ms = PREVIEW_MS - FADE_MS) {
         _applyFadeRatio(1);
         if (onEnd) onEnd();
       }
-    }, FADE_MS / FADE_STEPS);
+    }, fadeMs / FADE_STEPS);
   }, ms);
 }
 
-// Baja la música poco a poco (FADE_MS) y la para
-const fadeOutTrack = onEnd => _startPreview(onEnd, 0);
+// Baja la música hasta pararla en esos ms
+const fadeOutTrack = (ms, onEnd) => _startPreview(onEnd, 0, ms);
 
 function _cleanupPreview() {
   clearTimeout(_previewStopTimer);

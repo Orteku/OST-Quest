@@ -36,7 +36,8 @@ const GT = {
   // Después se va complicando: los juegos de esa popularidad salen cada vez menos desde la ronda from, y nunca desde to
   fade: { 6: { from: 10, to: 30 }, 5: { from: 20, to: 40 }, 4: { from: 30, to: 50 }, 3: { from: 40, to: 60 } },
   nextOk: 2500, nextFail: 4500, nextChest: 1500,   // ms hasta la siguiente ronda
-  nextEnd: 4500,        // … y desde que se pierde la última vida hasta el resultado
+  nextEnd: 1800,        // … y desde que se pierde la última vida hasta el resultado: lo que tarda en caer el corazón (CSS: gauntlet--ending)
+  endFade: 250,         // lo que tarda en callarse la música al perder la última vida
   ticketMs: 1400,       // lo que dura la animación de gastar el ticket (CSS: gauntlet-stub, gauntlet-torn)
 };
 
@@ -389,12 +390,12 @@ function guess(cover, at) {
   scheduleNext();
 }
 
-// Última vida: todo se oscurece menos los corazones y la portada correcta, y la música se va apagando
+// Última vida: todo se oscurece menos los corazones y la portada correcta, y la música se corta casi al momento para que se oiga el sonido
 function dimForEnd(r) {
   const cur = r.cur;
   $root.classList.add('gauntlet--ending');
-  sfx('gameOver', { at: 0.7 });
-  if (r.playing) fadeOutTrack(() => { if (r.cur === cur && !r.over) { stopTrack(); setPlaying(false); } });
+  sfx('gameOver', { at: 0.4 });
+  if (r.playing) fadeOutTrack(GT.endFade, () => { if (r.cur === cur && !r.over) { stopTrack(); setPlaying(false); } });
 }
 
 // El mismo HIT / MISS flotante de la quest del día

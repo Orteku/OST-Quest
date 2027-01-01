@@ -3425,7 +3425,7 @@ body.theme--light .gauntlet__how:hover { color: #1e1d28; }
 .gauntlet::before {
   content: ''; position: fixed; inset: 0; z-index: 220; background: #08080b; opacity: 0; pointer-events: none; transition: opacity 0.5s;
 }
-.gauntlet--ending::before { opacity: 0.88; pointer-events: auto; transition-duration: 1.8s; }
+.gauntlet--ending::before { opacity: 0.88; pointer-events: auto; transition-duration: 0.7s; }
 .gauntlet--ending :is(.gauntlet__lives, .cover-item--answer, .gauntlet__actions) { position: relative; z-index: 221; }
 .gauntlet--ending .gauntlet__ghost--heart { animation-duration: 1.8s; }
 body.theme--light .gauntlet--ending .gauntlet__result--miss { color: #f06060; }
