@@ -36,7 +36,7 @@ const GT = {
   // Después se va complicando: los juegos de esa popularidad salen cada vez menos desde la ronda from, y nunca desde to
   fade: { 6: { from: 10, to: 30 }, 5: { from: 20, to: 40 }, 4: { from: 30, to: 50 }, 3: { from: 40, to: 60 } },
   nextOk: 2500, nextFail: 4500, nextChest: 1500,   // ms hasta la siguiente ronda
-  nextEnd: 1800,        // … y desde que se pierde la última vida hasta el resultado: lo que tarda en caer el corazón (CSS: gauntlet--ending)
+  nextEnd: 2800,        // … y desde que se pierde la última vida hasta el resultado (la caída del corazón va en el CSS: gauntlet--ending)
   endFade: 250,         // lo que tarda en callarse la música al perder la última vida
   ticketMs: 1400,       // lo que dura la animación de gastar el ticket (CSS: gauntlet-stub, gauntlet-torn)
 };
@@ -58,7 +58,7 @@ let tickets = GT.tickets; // cuando se abra al público los llevará el worker
 let run     = null;      // run en curso
 let reserve = [];        // canciones con fragmento ya guardado: [{ game, trackIndex, hash }]
 let blocked = new Set(); // juegos de las quests de hoy y mañana: no salen como respuesta
-let view = 'start';   // start | spending (ticket) | preparing | play | end | error | locked
+let view = 'start';   // start | spending (ticket) | preparing | play | error | locked. Al acabar la run sigue en play, con run.over
 
 const $root = document.getElementById('gauntlet');
 
@@ -234,6 +234,8 @@ async function useTicket(btn) {
 
 // Del resultado a la pantalla de inicio
 function backToStart() {
+  document.getElementById('gt-result').close();
+  closeRun(run);   // por si estaba sonando la última canción
   _reserveReady = loadReserve();
   view = 'start';
   render();
@@ -241,7 +243,7 @@ function backToStart() {
 }
 
 function startRun() {
-  if (run) closeRun(run);
+  if (run) { closeRun(run); if (run.cur) URL.revokeObjectURL(run.cur.url); }
   run = {
     queue: [], loading: 0, prepared: 0, fails: 0, swapped: 0, used: new Set(), tried: new Set(), abort: new AbortController(),
     startedAt: Date.now(), broken: false, waiting: false, over: false,
@@ -261,7 +263,8 @@ function closeRun(r) {
   r.abort.abort();
   clearTimeout(r.nextTimer);
   stopTrack();
-  for (const q of [...r.queue, r.cur]) if (q) URL.revokeObjectURL(q.url);
+  r.playing = false;
+  for (const q of r.queue) URL.revokeObjectURL(q.url);
   r.queue = [];
 }
 
@@ -304,7 +307,7 @@ function playCurrent() {
       if (!r.heardAt) { r.heardAt = r.tickAt = performance.now(); requestAnimationFrame(tick); }
       setPlaying(true);
     },
-    () => { if (r.cur === cur && !r.pick) nextRound(true); }
+    () => { if (r.cur !== cur) return; if (r.over) setPlaying(false); else if (!r.pick) nextRound(true); }
   );
 }
 
@@ -346,7 +349,7 @@ function tick() {
 // at: dónde sale el HIT / MISS
 function guess(cover, at) {
   const r = run;
-  if (!r?.cur || r.pick || view !== 'play') return;
+  if (!r?.cur || r.pick || r.over || view !== 'play') return;
   applyDecay(r);
   r.pick = cover;
   const secs = r.heardAt ? (performance.now() - r.heardAt) / 1000 : null;
@@ -420,7 +423,7 @@ function openChest(r, soundDelay) {
   sfx('chest', { at: soundDelay });
 }
 
-const isChoosing   = r => r?.result?.chest === 'pending';
+const isChoosing   = r => r?.result?.chest === 'pending' && !r.over;
 // Lo que ya se tiene se cambia por puntos; con las dos cosas queda una sola carta de puntos
 const chestOptions = r => r.sword && r.shield ? ['points'] : [r.sword ? 'points' : 'sword', r.shield ? 'points' : 'shield'];
 
@@ -448,6 +451,7 @@ function scheduleNext() {
 }
 
 function advance() {
+  if (run?.over) return openResult();
   if (!run?.pick || isChoosing(run)) return;
   if (run.lives <= 0) endRun(false);
   else nextRound();
@@ -469,9 +473,9 @@ async function quitRun() {
 function endRun(quitted, note = '') {
   run.quitted = quitted; run.note = note;
   closeRun(run);
-  view = 'end';
-  render();
-  $root.classList.remove('gauntlet--ending');
+  view = 'play';
+  render();   // debajo queda la última ronda, con la respuesta a la vista
+  openResult();
 }
 
 // ─── Pintado ──────────────────────────────────────────────────────────────────
@@ -494,7 +498,6 @@ const fmtNum  = n => n.toLocaleString(document.documentElement.lang);
 
 function render() {
   if (view === 'play') return renderPlay();
-  if (view === 'end')  return renderEnd();
   const panel = html => { $root.innerHTML = `<section class="gauntlet__panel"><h1 class="gauntlet__title">${t('gauntlet_title')}</h1>${html}</section>`; };
   if (view === 'locked')    return panel(`<p class="gauntlet__text">${t('gauntlet_only_gm')}</p>`);
   if (view === 'preparing') {
@@ -520,7 +523,7 @@ function render() {
 const ticketsLeftHTML = () => `<p class="gauntlet__tickets">${img('ticket')} ${t('gauntlet_tickets')}: <strong data-tickets>${fmtTickets(tickets)}</strong></p>`;
 
 function renderPlay() {
-  const r = run, cur = r.cur, res = r.result;
+  const r = run, cur = r.cur, res = r.result, shown = r.pick || r.over;
   // Animaciones de lo que se acaba de perder: una sola vez, aunque se vuelva a pintar
   const fx = r.fx, ghost = (on, kind, icon) => on ? `<i class="gauntlet__ghost gauntlet__ghost--${kind}">${icon}</i>` : '';
   r.fx = {};
@@ -529,11 +532,11 @@ function renderPlay() {
   const covers = cur ? cur.covers.map((cv, i) => {
     const g = localizeGame(cv), name = _esc(g.game);
     let cls = '';
-    if (r.pick) {
-      const isAnswer = cv.id === cur.game.id, isPick = cv.id === r.pick.id;
+    if (shown) {
+      const isAnswer = cv.id === cur.game.id, isPick = cv.id === r.pick?.id;
       cls = isPick && isAnswer ? 'cover-item--correct-pick' : isPick ? 'cover-item--wrong-pick' : isAnswer ? 'cover-item--answer' : 'cover-item--dimmed';
     }
-    return `<button type="button" class="cover-item ${cls}" data-i="${i}" ${r.pick ? 'disabled' : ''}>
+    return `<button type="button" class="cover-item ${cls}" data-i="${i}" ${shown ? 'disabled' : ''}>
       <img src="${_esc(cur.images[i])}" alt=""><span class="cover-item__label" style="font-size:${g.game.length > 24 ? 11 : 13}px">${name}</span></button>`;
   }).join('') : '';
 
@@ -549,8 +552,9 @@ function renderPlay() {
   put('gt-items', item('sword', _ICON_SWORD) + item('shield', _ICON_SHIELD));
   put('gt-streak', streakHTML(r));
 
+  // Si la run se corta mientras se prepara una canción, no hay ronda que enseñar
   document.getElementById('gt-body').innerHTML = `
-    <section class="col gauntlet__round${res ? res.hit ? ' col--correct' : ' col--wrong' : ''}">
+    ${r.over && !cur ? '' : `<section class="col gauntlet__round${res ? res.hit ? ' col--correct' : ' col--wrong' : ''}">
       <div class="gauntlet__stage">
         <div>${cur ? `<div class="col__header col__header--clickable" id="gt-song"></div><div class="covers-grid">${covers}</div>`
             : `<div class="gauntlet__wait"><div class="loading-spinner"></div><p class="loading-text">${t('gauntlet_preparing')}</p></div>`}</div>
@@ -558,14 +562,15 @@ function renderPlay() {
       </div>
       <div class="gauntlet__foot">
         <span class="gauntlet__round-num">${t('gauntlet_round')} <strong>${Math.max(1, r.round)}</strong></span>
-        <label class="gauntlet__pause"><input type="checkbox" class="switch-input" role="switch" id="gt-pause" ${r.paused ? 'checked' : ''}><span class="switch" aria-hidden="true"></span>${t('gauntlet_pause')}</label>
-        <button type="button" class="gauntlet__quit" id="gt-quit">${_ICON_DOOR}<span>${t('gauntlet_quit')}</span></button>
+        ${r.over ? '' : `<label class="gauntlet__pause"><input type="checkbox" class="switch-input" role="switch" id="gt-pause" ${r.paused ? 'checked' : ''}><span class="switch" aria-hidden="true"></span>${t('gauntlet_pause')}</label>
+        <button type="button" class="gauntlet__quit" id="gt-quit">${_ICON_DOOR}<span>${t('gauntlet_quit')}</span></button>`}
       </div>
-    </section>
+    </section>`}
     <div class="gauntlet__actions">
       ${res ? `<p class="gauntlet__result gauntlet__result--${res.hit ? 'hit' : 'miss'}" role="status">${
         res.hit ? `${t('gauntlet_hit')} +${res.pts} <small>${fmtMult(res.mult)}</small>` : (res.blocked ? t('gauntlet_blocked') : t('gauntlet_miss')) + (res.swordLost ? ` <small>${t('gauntlet_sword_lost')}</small>` : '')}</p>
-        ${isChoosing(r) ? '' : `<button class="btn gauntlet__next" id="gt-next"><span>${t(r.lives > 0 ? 'gauntlet_next' : 'gauntlet_see_result')}</span></button>`}` : ''}
+      ` : ''}
+      ${r.over || (res && !isChoosing(r)) ? `<button class="btn gauntlet__next" id="gt-next"><span>${t(r.over || r.lives <= 0 ? 'gauntlet_see_result' : 'gauntlet_next')}</span></button>` : ''}
     </div>`;
 
   renderSongHeader();
@@ -574,8 +579,8 @@ function renderPlay() {
   $root.querySelectorAll('.gauntlet-choice').forEach(b => b.addEventListener('click', () => chooseChest(b.dataset.option)));
   document.getElementById('gt-song')?.addEventListener('click', togglePlayback);
   document.getElementById('gt-next')?.addEventListener('click', advance);
-  document.getElementById('gt-pause').addEventListener('change', togglePause);
-  document.getElementById('gt-quit').addEventListener('click', quitRun);
+  document.getElementById('gt-pause')?.addEventListener('change', togglePause);
+  document.getElementById('gt-quit')?.addEventListener('click', quitRun);
 }
 
 const centerOf = el => { const b = el.getBoundingClientRect(); return { x: b.x + b.width / 2, y: b.y + b.height / 2 }; };
@@ -626,7 +631,7 @@ function renderSongHeader() {
   const el = document.getElementById('gt-song'), r = run;
   if (!el || !r?.cur) return;
   const track = r.cur.game.tracks[r.cur.trackIndex];
-  const hint  = r.pick
+  const hint  = r.pick || r.over
     ? `<strong>${_esc(localizeGame(r.cur.game).game)}</strong>${track.title ? ` · ${_esc(track.title)}` : ''}${track.dlc ? ` (DLC: ${_esc(track.dlc)})` : ''}`
     : r.playing ? `<span class="col__hint-guessing">${t('col_guessing')}</span>` : withIcons(t('col_play_hint'));
   el.classList.toggle('col__header--playing', r.playing);
@@ -675,13 +680,41 @@ function renderStyle() {
   bar.animate(steps, { duration: i === from ? 200 : 320, easing: 'ease-out' });
 }
 
-function renderEnd() {
+// Resultado de la run: un modal encima de la última ronda. Al cerrarlo se va también el oscurecimiento,
+// y el botón "Ver resultado" lo vuelve a abrir
+function openResult() {
+  let dialog = document.getElementById('gt-result');
+  if (!dialog) {
+    dialog = document.createElement('dialog');
+    dialog.id = 'gt-result';
+    dialog.className = 'gauntlet__panel gauntlet-result';
+    dialog.setAttribute('closedby', 'any');
+    dialog.setAttribute('aria-labelledby', 'gt-result-title');
+    dialog.addEventListener('close', () => {
+      $root.classList.remove('gauntlet--ending');
+      document.getElementById('gt-next')?.focus({ preventScroll: true });
+    });
+    // Safari no tiene closedby: cerrar al pulsar fuera
+    if (!('closedBy' in HTMLDialogElement.prototype)) dialog.addEventListener('click', e => {
+      const b = dialog.getBoundingClientRect();
+      if (e.target === dialog && (e.clientX < b.left || e.clientX > b.right || e.clientY < b.top || e.clientY > b.bottom)) dialog.close();
+    });
+    document.body.append(dialog);
+  }
+  if (dialog.open) return;
+  dialog.innerHTML = resultHTML();
+  dialog.querySelector('#gt-close').addEventListener('click', () => dialog.close());
+  dialog.querySelector('#gt-again').addEventListener('click', backToStart);
+  dialog.showModal();
+}
+
+function resultHTML() {
   const r   = run;
   const avg = arr => arr.reduce((s, x) => s + x, 0) / arr.length;
   const num = n => n.toLocaleString(document.documentElement.lang, { maximumFractionDigits: 2 });
   const box = (key, val) => `<div class="stat-box"><span class="stat-box__val">${val}</span><span class="stat-box__lbl">${t(key)}</span></div>`;
-  $root.innerHTML = `<section class="gauntlet__panel gauntlet__panel--end">
-    <h1 class="gauntlet__title">${t(r.quitted ? 'gauntlet_quitted' : 'gauntlet_over')}</h1>
+  return `<button type="button" class="modal__close-x" id="gt-close" aria-label="${t('btn_close')}">&times;</button>
+    <h2 class="gauntlet__title" id="gt-result-title">${t(r.quitted ? 'gauntlet_quitted' : 'gauntlet_over')}</h2>
     ${r.note ? `<p class="gauntlet__text gauntlet__text--error">${r.note}</p>` : ''}
     <p class="gauntlet__total">${fmtNum(r.points)} <span>${t('gauntlet_points')}</span></p>
     <div class="gauntlet__boxes">
@@ -691,8 +724,7 @@ function renderEnd() {
     ${r.chests ? `<p class="gauntlet__keys">${t('gauntlet_chosen')}: ${Object.entries(r.chosen).filter(([, n]) => n).map(([o, n]) => `${t('gauntlet_' + o)} ×${n}`).join(' · ') || '–'}</p>` : ''}
     ${r.swapped ? `<p class="gauntlet__keys">${t('gauntlet_swapped').replace('{n}', r.swapped)}</p>` : ''}
     ${ticketsLeftHTML()}
-    <button class="btn gauntlet__cta" id="gt-again">${t('gauntlet_again')}</button></section>`;
-  document.getElementById('gt-again').addEventListener('click', backToStart);
+    <button class="btn gauntlet__cta" id="gt-again">${t('gauntlet_again')} <span class="gauntlet__cost">−1 <img src="${GT_IMG('ticket')}" alt="ticket"></span></button>`;
 }
 
 // ─── Arranque ─────────────────────────────────────────────────────────────────
@@ -712,7 +744,7 @@ async function loadReserve() {
 }
 
 document.addEventListener('keydown', e => {
-  if (view !== 'play' || !run || e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
+  if (view !== 'play' || !run || document.querySelector('#gt-result[open]') || e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
   if (isChoosing(run) && !document.querySelector('#cc-ok, .modal--open')) {
     if (/^[12]$/.test(e.key)) chooseChest(chestOptions(run)[e.key - 1]);
     return;
@@ -720,7 +752,7 @@ document.addEventListener('keydown', e => {
   if (document.querySelector('#cc-ok, .modal--open') || e.target.matches('input, a, button:not(.cover-item, .play-btn)')) return;
   if (/^[1-4]$/.test(e.key) && run.cur)  { const i = e.key - 1; guess(run.cur.covers[i], centerOf($root.querySelectorAll('.cover-item')[i])); }
   else if (e.key === ' ')                { e.preventDefault(); togglePlayback(); }
-  else if (e.key === 'Enter' && run.pick) { e.preventDefault(); advance(); }
+  else if (e.key === 'Enter' && (run.pick || run.over)) { e.preventDefault(); advance(); }
 });
 
 const TUTORIAL_KEY = 'ostquest_tutorial_gauntlet';   // la ayuda se abre sola la primera vez

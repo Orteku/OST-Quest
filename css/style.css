@@ -3425,12 +3425,33 @@ body.theme--light .gauntlet__how:hover { color: #1e1d28; }
 .gauntlet::before {
   content: ''; position: fixed; inset: 0; z-index: 220; background: #08080b; opacity: 0; pointer-events: none; transition: opacity 0.5s;
 }
-.gauntlet--ending::before { opacity: 0.88; pointer-events: auto; transition-duration: 0.7s; }
+.gauntlet--ending::before { opacity: 0.88; pointer-events: auto; transition-duration: 1.2s; }
 .gauntlet--ending :is(.gauntlet__lives, .cover-item--answer, .gauntlet__actions) { position: relative; z-index: 221; }
-.gauntlet--ending .gauntlet__ghost--heart { animation-duration: 1.8s; }
+.gauntlet--ending .gauntlet__ghost--heart { animation-duration: 2.2s; }
 body.theme--light .gauntlet--ending .gauntlet__result--miss { color: #f06060; }
 body.theme--light .gauntlet--ending .gauntlet__lives .gauntlet__heart--lost { color: #4a4b55; }
-.gauntlet__panel--end { animation: gauntlet-fade 0.6s both; }
+/* Lo que cuesta otra run, dentro del botón */
+.gauntlet__cost { display: inline-flex; align-items: center; gap: 4px; margin-left: 8px; vertical-align: middle; line-height: 1; }
+.gauntlet__cost img { height: 24px; width: auto; }
+/* Resultado: modal encima de la última ronda */
+.gauntlet-result {
+  width: calc(100% - 32px); margin: auto; border: none; outline: none; color: inherit; box-shadow: var(--modal-shadow);
+  opacity: 0; transition: opacity 0.3s ease-out, transform 0.3s ease-out, display 0.3s, overlay 0.3s; transition-behavior: allow-discrete;
+}
+.gauntlet-result::backdrop {
+  background: rgba(8,8,11,0); transition: background-color 0.3s ease-out, display 0.3s, overlay 0.3s; transition-behavior: allow-discrete;
+}
+.gauntlet-result[open] { opacity: 1; }
+.gauntlet-result[open]::backdrop { background: rgba(8,8,11,0.78); }
+@starting-style {
+  .gauntlet-result[open] { opacity: 0; }
+  .gauntlet-result[open]::backdrop { background: rgba(8,8,11,0); }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .gauntlet-result { transform: scale(0.92); }
+  .gauntlet-result[open] { transform: none; }
+  @starting-style { .gauntlet-result[open] { transform: scale(0.92); } }
+}
 
 /* Ayuda del modo desafío: iconos con las imágenes del juego */
 .tutorial-panel--gauntlet .tutorial-step__icon img { width: 24px; height: 24px; object-fit: contain; }
@@ -3658,6 +3679,6 @@ body.theme--light .gauntlet__tickets strong { color: #2a2a30; }
     max-width: clamp(220px, (100dvh - 576px) / 1.4, 330px); }
 }
 @media (prefers-reduced-motion: reduce) {
-  .gauntlet-chest, .gauntlet-chest__box::before, .gauntlet-chest__box img, .gauntlet__ghost, .gauntlet__gain, .gauntlet__cta--denied, .gauntlet-ticket img, .gauntlet__panel--end { animation-duration: 0.01s; animation-delay: 0s; }
+  .gauntlet-chest, .gauntlet-chest__box::before, .gauntlet-chest__box img, .gauntlet__ghost, .gauntlet__gain, .gauntlet__cta--denied, .gauntlet-ticket img { animation-duration: 0.01s; animation-delay: 0s; }
   .gauntlet__hud:not([data-rank="D"]) .gauntlet__vinyl, .gauntlet__hud:not([data-rank="D"]) .gauntlet__vinyl::after, .gauntlet__hud[data-rank^="S"] .gauntlet__letter i { animation: none; }
 }
