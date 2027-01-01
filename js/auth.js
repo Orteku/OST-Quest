@@ -376,8 +376,8 @@ const _ICON_BOOK = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" s
 
 const _ICON_GAUNTLET = `<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M22 2l-1 5.5L11.5 17 7 12.5 16.5 3z"/><path d="M4.6 11.7l7.7 7.7-1.7 1.7-2.6-2.6L4.5 22 2 19.5 5.5 16l-2.6-2.6z"/></svg>`;
 
-// Tickets del modo desafío. En pruebas: solo los GM, sin límite. Cuando se abra, el número vendrá del worker
-const _myTickets = () => _profile?.is_gm === true ? Infinity : null;
+// Tickets del modo desafío (los da el worker en /auth/me). En pruebas: solo los GM y sin límite, salvo en gauntlet?tickets
+const _myTickets = () => _profile?.is_gm !== true ? null : typeof REAL_TICKETS !== 'undefined' && REAL_TICKETS ? _profile.tickets ?? 0 : Infinity;
 const fmtTickets = n => n === Infinity ? '∞' : String(n);
 // Pone el número en todos los sitios donde sale (header y perfil)
 function showTickets(n) {
@@ -1885,10 +1885,11 @@ function _loadGameDb() {
 }
 
 // Categorías de la sección de trofeos, en orden. Los especiales van al final, tras la línea de puntos.
-const _ACH_CATEGORIES = ['general', 'perfect', 'ranking', 'genre', 'music', 'company', 'secret', 'special'];
+const _ACH_CATEGORIES = ['general', 'frame', 'perfect', 'ranking', 'genre', 'music', 'company', 'secret', 'special'];
 const _isGauntletAch = a => a.id.startsWith('gauntlet_');
 function _achCategory(a) {
   if (a.hidden) return 'secret';
+  if (achievementReward(a.id).type === 'frame') return 'frame';
   return { perfect: 'perfect', week: 'ranking', tag: 'genre', track: 'music', dev: 'company', special: 'special' }[a.id.split('_')[0]] || 'general';
 }
 
@@ -1981,8 +1982,9 @@ function _renderAchievementsHTML(unlocked, available) {
       : achievementImageMissing(a) ? `<div class="achievement-card__mystery">${_ICON_GAUNTLET}</div>`  // provisional (solo GM)
       : `<img class="achievement-card__img" src="img/achievements/${_esc(a.image)}" alt="${name}" loading="lazy">`;
     // El "???" del código Konami abre un mando para introducirlo (la pista de que hay que hacer algo)
+    const reward = isHidden ? '' : _esc(_achRewardText(a.id));
     const konami = a.id === 'easter_konami' && !isUnlocked ? ' data-konami="1"' : '';
-    const attrs = `class="${cls}" data-id="${_esc(a.id)}" data-img="${isHidden ? '' : _esc(a.image)}" data-name="${name}" data-desc="${desc}" data-progress="${progText}"${konami}`;
+    const attrs = `class="${cls}" data-id="${_esc(a.id)}" data-img="${isHidden ? '' : _esc(a.image)}" data-name="${name}" data-desc="${desc}" data-progress="${progText}" data-reward="${reward}"${konami}`;
 
     if (!detailed) return `<div ${attrs}>${icon}</div>`;
     const bar = prog
@@ -1993,6 +1995,7 @@ function _renderAchievementsHTML(unlocked, available) {
       <div class="achievement-row__text">
         <div class="achievement-row__name">${name}</div>
         <div class="achievement-row__desc">${desc}</div>
+        ${reward ? `<div class="ach-reward">${reward}</div>` : ''}
         ${bar}
       </div>
     </div>`;
@@ -2037,6 +2040,14 @@ function _renderAchievementsHTML(unlocked, available) {
   }).join('');
 }
 
+// Lo que da un logro, si no es un avatar: "Adorno", "Marco", "Título: …"
+function _achRewardText(id) {
+  const reward = achievementReward(id);
+  if (reward.type === 'avatar') return '';
+  const title = reward[document.documentElement.lang] || reward.es;
+  return t('reward_' + reward.type) + (title ? ': ' + title.replace('{nick}', _profile?.username || '…') : '');
+}
+
 // Categorías que el jugador ha cerrado en la vista detallada
 const _ACH_CLOSED_KEY = 'ostquest_ach_closed';
 function _achClosedCats() {
@@ -2065,7 +2076,7 @@ function _bindAchievementEvents() {
 
 // Tooltip de logro (nombre, descripción y progreso), encima del elemento o debajo si no cabe.
 // Lo usan la rejilla de trofeos y los iconos de trofeos recientes
-function _showAchTip(el, name, desc, progress = '') {
+function _showAchTip(el, name, desc, progress = '', reward = '') {
   let tip = document.getElementById('ach-tooltip');
   if (!tip) {
     tip = document.createElement('div');
@@ -2074,7 +2085,7 @@ function _showAchTip(el, name, desc, progress = '') {
     document.body.appendChild(tip);
   }
   const prog = progress ? `<div class="ach-tooltip__progress">${t('ach_progress')}: ${_esc(progress)}</div>` : '';
-  tip.innerHTML = `<div class="ach-tooltip__name">${_esc(name)}</div>${desc ? `<div class="ach-tooltip__desc">${_esc(desc)}</div>` : ''}${prog}`;
+  tip.innerHTML = `<div class="ach-tooltip__name">${_esc(name)}</div>${desc ? `<div class="ach-tooltip__desc">${_esc(desc)}</div>` : ''}${reward ? `<div class="ach-reward">${_esc(reward)}</div>` : ''}${prog}`;
   tip.style.display = 'block';
   const r  = el.getBoundingClientRect();
   const tw = tip.offsetWidth;
@@ -2117,7 +2128,7 @@ document.addEventListener('click', e => {
 function _bindAchievementTooltip() {
   // En la vista detallada el nombre y la descripción ya se ven: sin tooltip
   document.querySelectorAll('.achievement-card:not(.achievement-row)').forEach(card => {
-    card.addEventListener('mouseenter', () => _showAchTip(card, card.dataset.name, card.dataset.desc, card.dataset.progress));
+    card.addEventListener('mouseenter', () => _showAchTip(card, card.dataset.name, card.dataset.desc, card.dataset.progress, card.dataset.reward));
     card.addEventListener('mouseleave', _hideAchTip);
   });
 
@@ -2128,7 +2139,7 @@ function _bindAchievementTooltip() {
   document.querySelectorAll('.achievement-card--unlocked').forEach(card => {
     card.addEventListener('click', async () => {
       const img = card.dataset.img;
-      if (!img) return;
+      if (!img || card.dataset.reward) return;   // solo los que dan avatar
       const ok = await authSetAvatar(img);
       if (ok) {
         document.querySelectorAll('.achievement-card--selected').forEach(c => c.classList.remove('achievement-card--selected'));
@@ -2160,6 +2171,7 @@ function _bindAchievementSheet() {
       <div id="ach-sheet-media"></div>
       <p class="ach-sheet__name" id="ach-sheet-name"></p>
       <p class="ach-sheet__desc" id="ach-sheet-desc"></p>
+      <p class="ach-reward" id="ach-sheet-reward"></p>
       <p class="ach-sheet__progress" id="ach-sheet-progress"></p>
       <button class="ach-sheet__avatar-btn" id="ach-sheet-btn"></button>
     `;
@@ -2202,6 +2214,7 @@ function _bindAchievementSheet() {
 
       document.getElementById('ach-sheet-name').textContent = card.dataset.name || '?';
       document.getElementById('ach-sheet-desc').textContent = card.dataset.desc || '';
+      document.getElementById('ach-sheet-reward').textContent = card.dataset.reward || '';
       const progEl = document.getElementById('ach-sheet-progress');
       if (progEl) {
         progEl.textContent  = card.dataset.progress ? `${t('ach_progress')}: ${card.dataset.progress}` : '';
@@ -2211,7 +2224,7 @@ function _bindAchievementSheet() {
       const btn = document.getElementById('ach-sheet-btn');
       btn.textContent  = t('ach_set_avatar');
       btn.dataset.img  = img;
-      btn.style.display = (unlocked && img) ? '' : 'none';
+      btn.style.display = (unlocked && img && !card.dataset.reward) ? '' : 'none';   // solo los que dan avatar
 
       overlay.classList.add('is-open');
       sheet.classList.add('is-open');

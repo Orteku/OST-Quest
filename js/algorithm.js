@@ -176,3 +176,6 @@ function generateGameForDate(dateStr, pool, trackIndexes = null) {
 
   return groups;
 }
+
+// La usa también el worker, para el modo desafío (auth/src/routes/gauntlet.js)
+if (typeof module !== 'undefined') module.exports = { WEIGHTS, effectiveTags, weightedPickN, pickDecoyTracks, seededShuffle };

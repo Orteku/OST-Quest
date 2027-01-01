@@ -8,7 +8,7 @@ import { handleSteamStart, handleSteamCallback } from './routes/steam.js';
 import { handleGetMe, handleSetUsername, handleUnlink, handleDeleteAccount, handleGetAchievements, handleUnlockAchievement, handleSetAvatar, handleBackfillAchievements, handleGetPublicPlayer, handleLinkTicket } from './routes/user.js';
 import { handleGmLogin, handleGmGetGames, handleGmSaveGames, handleGmGetTranslations, handleGmSaveTranslations, handleGmGetSpecials, handleGmSaveSpecials, handleGmLinkStatus, handleGmGetAchievements, handleGmSaveAchievements } from './routes/gm.js';
 import { prepareClips, handleGetClipIndex, handleGetClip } from './routes/clips.js';
-import { handleGauntletReady, handleGauntletClip } from './routes/gauntlet.js';
+import { handleGauntletRun, handleGauntletStart, handleGauntletResume, handleGauntletRound, handleGauntletClip, handleGauntletPlay, handleGauntletAnswer, handleGauntletChest, handleGauntletQuit } from './routes/gauntlet.js';
 import { handleSubmitScore, handleMigrateScores, handleGetStats, handleGetResults, handleFillResults, handleGetHistory } from './routes/scores.js';
 
 export default {
@@ -83,9 +83,16 @@ export default {
       if (clip) return handleGetClip(request, env, clip[1], clip[2], clip[3]);
 
       // ── Modo desafío (en pruebas, solo rol GM) ─────────────────────────
-      if (path === '/gauntlet/ready' && method === 'GET') return handleGauntletReady(request, env, db);
-      const gauntletClip = method === 'GET' && path.match(/^\/gauntlet\/clip\/(\d{1,6})\/([0-9a-f]{8})$/);
-      if (gauntletClip) return handleGauntletClip(request, env, ctx, db, Number(gauntletClip[1]), gauntletClip[2]);
+      if (path === '/gauntlet/run'    && method === 'GET')  return await handleGauntletRun(request, env, db);
+      if (path === '/gauntlet/start'  && method === 'POST') return await handleGauntletStart(request, env, db);
+      if (path === '/gauntlet/resume' && method === 'POST') return await handleGauntletResume(request, env, db);
+      if (path === '/gauntlet/round'  && method === 'POST') return await handleGauntletRound(request, env, db);
+      if (path === '/gauntlet/play'   && method === 'POST') return await handleGauntletPlay(request, env, db);
+      if (path === '/gauntlet/answer' && method === 'POST') return await handleGauntletAnswer(request, env, db);
+      if (path === '/gauntlet/chest'  && method === 'POST') return await handleGauntletChest(request, env, db);
+      if (path === '/gauntlet/quit'   && method === 'POST') return await handleGauntletQuit(request, env, db);
+      const gauntletClip = method === 'GET' && path.match(/^\/gauntlet\/clip\/([0-9a-f-]{36})\/(\d{1,4})\/(\d{1,3})$/);
+      if (gauntletClip) return await handleGauntletClip(request, env, ctx, db, gauntletClip[1], Number(gauntletClip[2]), Number(gauntletClip[3]));
 
       // ── Datos públicos (tarjeta de jugador del ranking) ─────────────────
       const playerMatch = method === 'GET' && path.match(/^\/public\/player\/([a-zA-Z0-9_]{1,40})$/);

@@ -147,6 +147,16 @@ for (let i = 0; i < 365; i++) {
   generated++;
 }
 
+// ── Canciones del modo desafío ────────────────────────────────────────────────
+// Lo justo para que el worker elija canción y señuelos sin cargar la base entera. h: hash de la pista (clipKey), null si no se puede usar
+
+const { clipKey } = new Function(fs.readFileSync(path.join(__dirname, 'js', 'assets.js'), 'utf8') + '\nreturn { clipKey };')();
+const gauntletPool = GAME_DB.map(g => ({
+  id: g.id, pop: g.pop, year: g.year, tags: g.tags, ...(g.franchise && { franchise: g.franchise }),
+  tracks: g.tracks.map(tr => ({ h: /^https:\/\//i.test(tr.mp3Url || '') ? clipKey(tr.mp3Url, tr.startSeconds) : null, ...(tr.tags?.length && { tags: tr.tags }) })),
+}));
+fs.writeFileSync(path.join(__dirname, 'gauntlet-pool.json'), '[\n' + gauntletPool.map(g => JSON.stringify(g)).join(',\n') + '\n]\n', 'utf8');
+
 // ── Guardar ───────────────────────────────────────────────────────────────────
 
 // Un día por línea: pesa la mitad que con sangría y los cambios siguen viéndose bien en git
@@ -236,4 +246,4 @@ if (rsi === -1 || rei === -1) {
   console.log('🏆 ranking.html actualizado');
 }
 
-console.log(`\n👉 Haz commit de games.json, database.js, soundtracks.html, ranking.html e img/achievements/manifest.json para publicar los cambios.\n`);
+console.log(`\n👉 Haz commit de games.json, gauntlet-pool.json, database.js, soundtracks.html, ranking.html e img/achievements/manifest.json para publicar los cambios.\n`);

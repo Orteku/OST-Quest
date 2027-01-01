@@ -11,6 +11,7 @@
 --   archive_plays         user_id, game_date, score, played_at (partidas del Quest Log, sin puntos)
 --   user_achievements     user_id, achievement_id, unlocked_at
 --   password_reset_tokens user_id, token, expires_at
+--   gauntlet_runs, gauntlet_ticket_grants   modo desafío (al final de este archivo)
 -- Vistas: ranking_weekly, ranking_global (públicas) y ranking_weekly_history (solo worker).
 -- Las vistas y columnas añadidas al final de este archivo sí están al día.
 
@@ -132,3 +133,141 @@ CREATE TABLE IF NOT EXISTS public.archive_plays (
 );
 ALTER TABLE public.archive_plays ENABLE ROW LEVEL SECURITY;
 REVOKE ALL ON public.archive_plays FROM anon, authenticated;
+
+-- ═══════════════════════════════════════════════════════════════════════════
+-- Desafío (gauntlet): tickets, runs, lo que se lleva puesto y ranking
+-- Se puede ejecutar este bloque entero, y más de una vez. Todo lo usa solo el worker (service key).
+-- Los logros del desafío van en user_achievements, como los demás.
+-- ═══════════════════════════════════════════════════════════════════════════
+
+-- Tickets que tiene cada jugador, y marco, adorno y título elegidos (como selected_avatar; NULL = ninguno)
+ALTER TABLE public.player_accounts
+  ADD COLUMN IF NOT EXISTS gauntlet_tickets  INTEGER NOT NULL DEFAULT 0 CHECK (gauntlet_tickets >= 0),
+  ADD COLUMN IF NOT EXISTS selected_frame    TEXT,
+  ADD COLUMN IF NOT EXISTS selected_ornament TEXT,
+  ADD COLUMN IF NOT EXISTS selected_title    TEXT;
+
+-- Tickets ya dados: uno por jugador, día de juego y motivo, para no repetirlos
+CREATE TABLE IF NOT EXISTS public.gauntlet_ticket_grants (
+  user_id    UUID        NOT NULL REFERENCES public.player_accounts(id) ON DELETE CASCADE,
+  game_date  DATE        NOT NULL,
+  reason     TEXT        NOT NULL CHECK (reason IN ('visit', 'perfect')),  -- entrar en la web | pleno en la quest del día
+  granted_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  PRIMARY KEY (user_id, game_date, reason)
+);
+
+-- Una fila por run. Los contadores se actualizan en cada ronda: si el jugador cierra la página, no se pierde lo conseguido
+CREATE TABLE IF NOT EXISTS public.gauntlet_runs (
+  id            UUID        PRIMARY KEY DEFAULT gen_random_uuid(),
+  user_id       UUID        NOT NULL REFERENCES public.player_accounts(id) ON DELETE CASCADE,
+  game_date     DATE        NOT NULL,                     -- día de juego en que empezó: decide la semana del ranking
+  started_at    TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  finished_at   TIMESTAMPTZ,                              -- NULL = en curso
+  ended_by      TEXT        CHECK (ended_by IN ('lives', 'quit', 'replaced')),  -- replaced: quedó a medias y empezó otra
+  paid          BOOLEAN     NOT NULL DEFAULT TRUE,        -- FALSE: run de prueba, sin gastar ticket
+  points        INTEGER     NOT NULL DEFAULT 0 CHECK (points >= 0),
+  rounds        INTEGER     NOT NULL DEFAULT 0 CHECK (rounds >= 0),
+  hits          INTEGER     NOT NULL DEFAULT 0 CHECK (hits >= 0),
+  best_streak   INTEGER     NOT NULL DEFAULT 0 CHECK (best_streak >= 0),
+  max_rank      SMALLINT    NOT NULL DEFAULT 0 CHECK (max_rank BETWEEN 0 AND 6),  -- 0 = D … 6 = SSS
+  mult_sum      REAL        NOT NULL DEFAULT 0,           -- entre hits: multiplicador medio
+  time_ms       INTEGER     NOT NULL DEFAULT 0,           -- entre hits: tiempo medio
+  swords        SMALLINT    NOT NULL DEFAULT 0,           -- elegido en los cofres
+  shields       SMALLINT    NOT NULL DEFAULT 0,
+  chest_points  SMALLINT    NOT NULL DEFAULT 0,
+  -- Solo con la run en curso: vidas, barra, rondas preparadas con su respuesta… Nunca se manda entero al navegador.
+  -- Al acabar solo queda la última respuesta, por si hay que repetírsela
+  state         JSONB,
+  rev           INTEGER     NOT NULL DEFAULT 0            -- sube en cada cambio: dos respuestas a la vez no cuentan doble
+);
+-- Canciones que han sonado (hash de cada una), para no repetirlas en las runs siguientes
+ALTER TABLE public.gauntlet_runs ADD COLUMN IF NOT EXISTS songs TEXT[] NOT NULL DEFAULT '{}';
+-- Una sola run en curso por jugador
+CREATE UNIQUE INDEX IF NOT EXISTS gauntlet_runs_active_idx ON public.gauntlet_runs (user_id) WHERE finished_at IS NULL;
+CREATE INDEX IF NOT EXISTS gauntlet_runs_user_idx ON public.gauntlet_runs (user_id, points DESC);
+CREATE INDEX IF NOT EXISTS gauntlet_runs_date_idx ON public.gauntlet_runs (game_date);
+
+ALTER TABLE public.gauntlet_ticket_grants ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.gauntlet_runs          ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON public.gauntlet_ticket_grants, public.gauntlet_runs FROM anon, authenticated;
+
+-- Da los tickets del día que falten: uno por entrar en la web y otro por cada pleno de hoy o de ayer (por si se hizo justo
+-- antes del cambio de día). p_cap: máximo que se puede tener. Con el máximo no se apunta como dado, así que se recibe
+-- en cuanto se gaste uno ese mismo día. Devuelve los tickets que quedan
+DROP FUNCTION IF EXISTS public.gauntlet_grant_ticket(UUID, DATE, TEXT, INTEGER);   -- versión anterior
+CREATE OR REPLACE FUNCTION public.gauntlet_sync_tickets(p_user UUID, p_day DATE, p_cap INTEGER)
+RETURNS INTEGER LANGUAGE plpgsql SET search_path = '' AS $$
+DECLARE n INTEGER; g RECORD;
+BEGIN
+  SELECT gauntlet_tickets INTO n FROM public.player_accounts WHERE id = p_user FOR UPDATE;
+  FOR g IN
+    SELECT p_day AS day, 'visit' AS reason
+    UNION ALL
+    SELECT s.game_date::date, 'perfect' FROM public.scores s
+      WHERE s.user_id = p_user AND s.score = 3 AND s.game_date::text IN (p_day::text, (p_day - 1)::text)
+  LOOP
+    EXIT WHEN n IS NULL OR n >= p_cap;
+    INSERT INTO public.gauntlet_ticket_grants (user_id, game_date, reason) VALUES (p_user, g.day, g.reason) ON CONFLICT DO NOTHING;
+    IF FOUND THEN
+      UPDATE public.player_accounts SET gauntlet_tickets = gauntlet_tickets + 1 WHERE id = p_user RETURNING gauntlet_tickets INTO n;
+    END IF;
+  END LOOP;
+  RETURN n;
+END $$;
+
+-- Gasta un ticket y abre una run, todo a la vez. Si había otra a medias, la cierra con lo conseguido.
+-- Devuelve el id de la run, o NULL si no quedan tickets. p_free: run de prueba, sin gastar
+CREATE OR REPLACE FUNCTION public.gauntlet_start_run(p_user UUID, p_day DATE, p_free BOOLEAN DEFAULT FALSE)
+RETURNS UUID LANGUAGE plpgsql SET search_path = '' AS $$
+DECLARE n INTEGER; run UUID;
+BEGIN
+  SELECT gauntlet_tickets INTO n FROM public.player_accounts WHERE id = p_user FOR UPDATE;
+  IF n IS NULL OR (n < 1 AND NOT p_free) THEN RETURN NULL; END IF;
+  UPDATE public.gauntlet_runs SET finished_at = NOW(), ended_by = 'replaced', state = NULL, rev = rev + 1
+    WHERE user_id = p_user AND finished_at IS NULL;
+  IF NOT p_free THEN UPDATE public.player_accounts SET gauntlet_tickets = gauntlet_tickets - 1 WHERE id = p_user; END IF;
+  INSERT INTO public.gauntlet_runs (user_id, game_date, paid) VALUES (p_user, p_day, NOT p_free) RETURNING id INTO run;
+  RETURN run;
+END $$;
+
+-- Devuelve el ticket de una run que no llegó a empezar (no se pudo preparar ninguna canción). TRUE si se ha anulado
+CREATE OR REPLACE FUNCTION public.gauntlet_cancel_run(p_user UUID, p_run UUID)
+RETURNS BOOLEAN LANGUAGE plpgsql SET search_path = '' AS $$
+DECLARE was_paid BOOLEAN;
+BEGIN
+  DELETE FROM public.gauntlet_runs WHERE id = p_run AND user_id = p_user AND finished_at IS NULL AND rounds = 0
+    RETURNING paid INTO was_paid;
+  IF was_paid IS NULL THEN RETURN FALSE; END IF;
+  IF was_paid THEN UPDATE public.player_accounts SET gauntlet_tickets = gauntlet_tickets + 1 WHERE id = p_user; END IF;
+  RETURN TRUE;
+END $$;
+
+REVOKE ALL ON FUNCTION public.gauntlet_sync_tickets(UUID, DATE, INTEGER), public.gauntlet_start_run(UUID, DATE, BOOLEAN),
+  public.gauntlet_cancel_run(UUID, UUID) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.gauntlet_sync_tickets(UUID, DATE, INTEGER), public.gauntlet_start_run(UUID, DATE, BOOLEAN),
+  public.gauntlet_cancel_run(UUID, UUID) TO service_role;
+
+-- Ranking del desafío: la mejor run de cada jugador, de la semana o de siempre. Las runs de prueba no cuentan
+CREATE OR REPLACE VIEW public.ranking_gauntlet_global AS
+SELECT DISTINCT ON (pa.id)
+  pa.username, r.points AS pts, r.rounds, r.max_rank,
+  pa.selected_avatar, pa.selected_frame, pa.selected_ornament, pa.selected_title
+FROM public.gauntlet_runs r
+JOIN public.player_accounts pa ON pa.id = r.user_id
+WHERE r.finished_at IS NOT NULL AND r.paid AND r.points > 0 AND pa.username IS NOT NULL
+ORDER BY pa.id, r.points DESC, r.finished_at;
+
+CREATE OR REPLACE VIEW public.ranking_gauntlet_weekly AS
+SELECT DISTINCT ON (pa.id)
+  pa.username, r.points AS pts, r.rounds, r.max_rank,
+  pa.selected_avatar, pa.selected_frame, pa.selected_ornament, pa.selected_title
+FROM public.gauntlet_runs r
+JOIN public.player_accounts pa ON pa.id = r.user_id
+WHERE r.finished_at IS NOT NULL AND r.paid AND r.points > 0 AND pa.username IS NOT NULL
+  -- El día de juego cambia a las 03:00 UTC
+  AND r.game_date >= date_trunc('week', (NOW() AT TIME ZONE 'UTC') - INTERVAL '3 hours')::date
+ORDER BY pa.id, r.points DESC, r.finished_at;
+
+-- Cerradas mientras el modo esté en pruebas. Al abrirlo al público:
+--   GRANT SELECT ON public.ranking_gauntlet_global, public.ranking_gauntlet_weekly TO anon, authenticated;
+REVOKE ALL ON public.ranking_gauntlet_global, public.ranking_gauntlet_weekly FROM anon, authenticated;

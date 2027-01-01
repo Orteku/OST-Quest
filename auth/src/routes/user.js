@@ -1,6 +1,7 @@
 import { signJwt, signSession, sessionNeedsRenewal, verifyJwt } from '../lib/jwt.js';
 import { json } from '../lib/cors.js';
 import { issueToken } from './oauth.js';
+import { syncTickets } from '../lib/tickets.js';
 import { COUNTED_ACHIEVEMENT_IDS, checkServerAchievements } from '../lib/achievements.js';
 
 const CLIENT_UNLOCKABLE = ['easter_line', 'easter_wasted', 'easter_both', 'easter_fast', 'easter_konami', 'share'];
@@ -47,6 +48,7 @@ export async function handleGetMe(request, env, db) {
     provider:        user.provider,
     selected_avatar: user.selected_avatar || null,
     is_gm:           user.is_gm === true,  // solo para mostrar el enlace al bestiario; el editor lo comprueba aparte
+    tickets:         await syncTickets(db, user),  // modo desafío; null si la cuenta aún no lo tiene
     providers: {
       email:   !!user.password_hash,
       google:  !!user.google_id,
@@ -296,9 +298,9 @@ export async function handleSetAvatar(request, env, db) {
   if (!avatar || typeof avatar !== 'string' || avatar.includes('/') || avatar.includes('..') || !/^[\w-]+\.(png|webp)$/i.test(avatar)) {
     return json({ error: 'invalid_avatar' }, 400, request);
   }
-  // Solo la imagen de un logro conseguido
+  // Solo la imagen de un logro conseguido. Los del modo desafío no dan avatar, sino marcos, adornos o títulos
   const unlocked = await db.getUserAchievements(payload.sub);
-  if (!(unlocked || []).some(a => achievementImage(a.achievement_id) === avatar)) {
+  if (!(unlocked || []).some(a => !a.achievement_id.startsWith('gauntlet_') && achievementImage(a.achievement_id) === avatar)) {
     return json({ error: 'achievement_not_unlocked' }, 403, request);
   }
 

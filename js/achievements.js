@@ -872,11 +872,25 @@ const ACHIEVEMENTS_DB = [
     en: { name: 'Speedrunner', desc: 'Get 5 hits in a row in under 2 seconds each' },
   },
   {
+    id:     'gauntlet_hits_50',
+    hidden: false,
+    image:  'gauntlet_hits_50.webp',
+    es: { name: 'Puntos de experiencia', desc: 'Acierta 50 canciones en total en el Desafío' },
+    en: { name: 'Gaining XP', desc: 'Get 50 total hits in the Gauntlet' },
+  },
+  {
     id:     'gauntlet_hits_100',
     hidden: false,
     image:  'gauntlet_hits_100.webp',
     es: { name: 'Subiendo de nivel', desc: 'Acierta 100 canciones en total en el Desafío' },
     en: { name: 'Levelling up', desc: 'Get 100 total hits in the Gauntlet' },
+  },
+  {
+    id:     'gauntlet_hits_300',
+    hidden: false,
+    image:  'gauntlet_hits_300.webp',
+    es: { name: '¡Esto es Esparta!', desc: 'Acierta 300 canciones en total en el Desafío' },
+    en: { name: 'This is Sparta!', desc: 'Get 300 total hits in the Gauntlet' },
   },
   {
     id:     'gauntlet_hits_500',
@@ -912,6 +926,50 @@ const ACHIEVEMENTS_DB = [
     image:  'gauntlet_all_three.webp',
     es: { name: 'Lo quiero todo', desc: 'Has conseguido espada, escudo y puntos en la misma racha' },
     en: { name: 'I want it all', desc: 'You got the sword, the shield and the points in a single streak' },
+  },
+
+  // ─── Desafío: marcos ─────────────────────────────────────────────────────────
+  {
+    id:     'gauntlet_frame_c',
+    hidden: false,
+    image:  'gauntlet_frame_c.webp',
+    es: { name: 'Tutorial superado', desc: 'Consigue 500 puntos en una run del Desafío' },
+    en: { name: 'Tutorial complete', desc: 'Score 500 points in a single Gauntlet run' },
+  },
+  {
+    id:     'gauntlet_frame_b',
+    hidden: false,
+    image:  'gauntlet_frame_b.webp',
+    es: { name: 'Combo en marcha', desc: 'Consigue 1500 puntos en una run del Desafío' },
+    en: { name: 'Combo started', desc: 'Score 1500 points in a single Gauntlet run' },
+  },
+  {
+    id:     'gauntlet_frame_a',
+    hidden: false,
+    image:  'gauntlet_frame_a.webp',
+    es: { name: 'Nota de sobresaliente', desc: 'Consigue 2500 puntos en una run del Desafío' },
+    en: { name: 'Straight A', desc: 'Score 2500 points in a single Gauntlet run' },
+  },
+  {
+    id:     'gauntlet_frame_s',
+    hidden: false,
+    image:  'gauntlet_frame_s.webp',
+    es: { name: 'Clase S', desc: 'Consigue 3750 puntos en una run del Desafío' },
+    en: { name: 'S-class', desc: 'Score 3750 points in a single Gauntlet run' },
+  },
+  {
+    id:     'gauntlet_frame_ss',
+    hidden: false,
+    image:  'gauntlet_frame_ss.webp',
+    es: { name: 'Doble S, doble lío', desc: 'Consigue 5250 puntos en una run del Desafío' },
+    en: { name: 'Double S, double trouble', desc: 'Score 5250 points in a single Gauntlet run' },
+  },
+  {
+    id:     'gauntlet_frame_sss',
+    hidden: false,
+    image:  'gauntlet_frame_sss.webp',
+    es: { name: "Smokin' Sexy Style!!", desc: 'Consigue 7777 puntos en una run del Desafío' },
+    en: { name: "Smokin' Sexy Style!!", desc: 'Score 7777 points in a single Gauntlet run' },
   },
 
   // ─── Easter eggs (ocultos hasta desbloquear) ─────────────────────────────────
@@ -970,10 +1028,11 @@ if (typeof SPECIAL_EVENTS !== 'undefined') {
 }
 
 // ─── Recompensas ──────────────────────────────────────────────────────────────
-// Qué da cada logro. Los que no están aquí dan su imagen como avatar. Va aparte de los bloques de arriba porque el
+// Qué da cada logro. Los que no están aquí dan su propia imagen: como avatar o, si son del Desafío, como adorno. Va aparte de los bloques de arriba porque el
 // bestiario los reescribe enteros al descargar el archivo y borraría cualquier campo que no conozca.
 //   { type: 'title', es: '…', en: '…' }  título. {nick} es el nombre del jugador y puede ir en cualquier sitio
 //   { type: 'frame', frame: 'clave' }    marco de avatar; el aspecto de cada clave va en el CSS
+//   { type: 'ornament' } / { type: 'avatar' }   la imagen del logro (img/achievements/), como adorno o como avatar
 const ACHIEVEMENT_REWARDS = {
   gauntlet_round_50:    { type: 'title', es: 'La leyenda de {nick}',         en: 'The Legend of {nick}' },
   gauntlet_streak_30:   { type: 'title', es: 'Imparable {nick}',             en: 'Unstoppable {nick}' },
@@ -981,8 +1040,15 @@ const ACHIEVEMENT_REWARDS = {
   gauntlet_noshield_40: { type: 'title', es: '{nick} a pecho descubierto',   en: '{nick} the Shieldless' },
 };
 
-// Marcos de avatar por rango: puntos de la mejor run del Desafío
+// Marcos de avatar por rango: puntos de la mejor run del Desafío. Cada uno es la recompensa de gauntlet_frame_{rango};
+// si cambian los puntos, cambiar también la descripción del logro (en el bestiario)
 const GAUNTLET_FRAME_POINTS = { C: 500, B: 1500, A: 2500, S: 3750, SS: 5250, SSS: 7777 };
+for (const rank of Object.keys(GAUNTLET_FRAME_POINTS)) ACHIEVEMENT_REWARDS['gauntlet_frame_' + rank.toLowerCase()] = { type: 'frame', frame: rank };
+
+// Recompensa de un logro: { type: 'avatar' | 'ornament' | 'title' | 'frame', … }
+function achievementReward(id) {
+  return ACHIEVEMENT_REWARDS[id] || { type: id.startsWith('gauntlet_') ? 'ornament' : 'avatar' };
+}
 
 // Mientras el Desafío esté en pruebas, sus logros no se muestran aunque ya tengan imagen
 const GAUNTLET_ACHIEVEMENTS_ON = false;
@@ -1066,4 +1132,4 @@ function getAchievementLabel(achievement, lang) {
   return achievement[lang] || achievement.es;
 }
 
-if (typeof module !== 'undefined') module.exports = { ACHIEVEMENTS_DB, getAchievement, getAchievementLabel };
+if (typeof module !== 'undefined') module.exports = { ACHIEVEMENTS_DB, achievementReward, getAchievement, getAchievementLabel };

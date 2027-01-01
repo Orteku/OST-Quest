@@ -301,6 +301,35 @@ export function createDb(env) {
       return check(await supabase.from('editor_achievements').upsert(rows, { onConflict: 'id' }));
     },
 
+    // ── Modo desafío (routes/gauntlet.js) ────────────────────────────────────
+    async syncTickets(userId, day, cap) {
+      return check(await supabase.rpc('gauntlet_sync_tickets', { p_user: userId, p_day: day, p_cap: cap }));
+    },
+    // Gasta un ticket (salvo free) y abre la run → su id, o null si no quedan
+    async startGauntletRun(userId, day, free) {
+      return check(await supabase.rpc('gauntlet_start_run', { p_user: userId, p_day: day, p_free: free }));
+    },
+    async cancelGauntletRun(userId, runId) {
+      return check(await supabase.rpc('gauntlet_cancel_run', { p_user: userId, p_run: runId }));
+    },
+    async getGauntletRun(id) {
+      return check(await supabase.from('gauntlet_runs').select('id, user_id, rounds, state, rev').eq('id', id).maybeSingle());
+    },
+    async getActiveGauntletRun(userId) {
+      return check(await supabase.from('gauntlet_runs').select('id, user_id, rounds, state, rev').eq('user_id', userId).is('finished_at', null).maybeSingle());
+    },
+    // Solo guarda si nadie la ha cambiado desde que se leyó. true si se ha guardado
+    async saveGauntletRun(id, rev, patch) {
+      return !!(await check(await supabase.from('gauntlet_runs').update(patch)
+        .eq('id', id).eq('rev', rev).is('finished_at', null).select('id')))?.length;
+    },
+    // Canciones que han sonado en las últimas runs, las más recientes primero
+    async getHeardSongs(userId, max) {
+      const rows = await check(await supabase.from('gauntlet_runs').select('songs').eq('user_id', userId)
+        .order('started_at', { ascending: false }).limit(20));
+      return [...new Set((rows || []).flatMap(r => r.songs))].slice(0, max);
+    },
+
     // ── Tokens de reset de contraseña ────────────────────────────────────────
     async createResetToken(userId, token, expiresAt) {
       return check(await supabase.from('password_reset_tokens').insert({ user_id: userId, token, expires_at: expiresAt }));

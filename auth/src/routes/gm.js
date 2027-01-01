@@ -204,16 +204,22 @@ export async function handleGmGetAchievements(request, env, db) {
   return json(await db.getEditorAchievements(), 200, request);
 }
 
-// POST /gm/achievements  { rows: [{ id, sort, hidden, image, name_es, desc_es, name_en, desc_en }] }
-// Solo textos, imagen y oculto: qué logros existen y cuándo se conceden sigue en el código.
+// POST /gm/achievements  { rows: [{ id, sort, hidden, image, name_es, desc_es, name_en, desc_en, title_es?, title_en? }] }
+// title_*: título que da el logro ('' = no da título). Solo textos, imagen y oculto: qué logros existen y cuándo se conceden sigue en el código.
 // No borra: un logro se quita en js/achievements.js y en el worker, no desde el bestiario.
 const ACH_ID_RE   = /^[a-z0-9_-]{1,64}$/;
 const ACH_TEXT    = ['image', 'name_es', 'desc_es', 'name_en', 'desc_en'];
+const ACH_TITLE   = ['title_es', 'title_en'];
 function achievementRow(r) {
   if (!ACH_ID_RE.test(r?.id || '') || typeof r.hidden !== 'boolean' || !Number.isInteger(r.sort)) return null;
   if (!ACH_TEXT.every(k => typeof r[k] === 'string' && r[k].length <= 500)) return null;
   const row = { id: r.id, sort: r.sort, hidden: r.hidden, updated_at: new Date().toISOString() };
   for (const k of ACH_TEXT) row[k] = r[k];
+  for (const k of ACH_TITLE) {
+    if (r[k] === undefined) continue;   // un bestiario abierto de antes no los manda: no se tocan
+    if (typeof r[k] !== 'string' || r[k].length > 200) return null;
+    row[k] = r[k];
+  }
   return row;
 }
 export async function handleGmSaveAchievements(request, env, db) {
