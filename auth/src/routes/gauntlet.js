@@ -108,8 +108,10 @@ function fillSlot(pool, st, n, ready) {
   }
   const song = pickSong(pool, st, n, ready);
   st.used.push(song.game.id);
-  // v: versión. Cambia con la canción, para no servir el audio de una con las portadas de otra
-  return st.slots[n] = { id: song.game.id, ti: song.ti, h: song.h, v: (old?.v || 0) + 1, covers: pickCovers(pool, song, n) };
+  // v: número de canción, distinto en toda la run, para no servir el audio de una con las portadas de otra.
+  // (100: runs empezadas antes de que lo fuera)
+  st.v = (st.v ?? 100) + 1;
+  return st.slots[n] = { id: song.game.id, ti: song.ti, h: song.h, v: st.v, tries: (old?.tries || 0) + 1, covers: pickCovers(pool, song, n) };
 }
 
 // ─── Run guardada ─────────────────────────────────────────────────────────────
@@ -179,7 +181,7 @@ export async function handleGauntletStart(request, env, db) {
 
   // Todo lo que puede fallar, antes de gastar el ticket
   const [pool, blocked, ready, heard] = await Promise.all([loadPool(), questGames(), readyHashes(env), db.getHeardSongs(user.id, HEARD_MAX)]);
-  const st = { score: newScore(), done: 0, rounds: 0, swapped: 0, bad: 0, chest: null, playAt: null, spent: 0, heardRound: 0, at: Date.now(),
+  const st = { v: 0, score: newScore(), done: 0, rounds: 0, swapped: 0, bad: 0, chest: null, playAt: null, spent: 0, heardRound: 0, at: Date.now(),
     used: [], tried: [], songs: [], blocked, heard, slots: {}, last: null };
   for (let n = 1; n <= GT.fromReserve; n++) fillSlot(pool, st, n, ready);
 
@@ -214,17 +216,32 @@ export async function handleGauntletRound(request, env, db) {
     if (old && !old.failed && !unplayable) return { save: false, body: { v: old.v, covers: old.covers } };
     if (unplayable && !old.failed) st.bad++;
     // Si las fuentes fallan, se tira de la reserva
-    if (old?.v >= 2) ready ??= await readyHashes(env);
+    if (old?.tries >= 2) ready ??= await readyHashes(env);
     const slot = fillSlot(pool, st, round, ready);
     return { body: { v: slot.v, covers: slot.covers } };
   });
 }
 
+// POST /gauntlet/swap  { run, round, v, from, fromV } → { ok }   la siguiente canción tarda en descargarse: se cambia de ronda
+// con otra posterior que el navegador ya tiene. Con v y fromV, si la petición se repite no se deshace el cambio
+export const handleGauntletSwap = (request, env, db) => withRun(request, env, db, (st, { round, v, from, fromV }) => {
+  if (!st.score) return stop('finished', 409);
+  const a = st.slots[round], b = st.slots[from];
+  if (round !== st.done + 1 || from === round || !a || !b) return stop('invalid_round', 409);
+  if (a.v === fromV && b.v === v) return { save: false, body: { ok: true } };
+  if (a.v !== v || b.v !== fromV || st.heardRound === round) return stop('invalid_round', 409);
+  st.slots[round] = b;
+  st.slots[from]  = a;
+  return { body: { ok: true } };
+});
+
 // GET /gauntlet/clip/:run/:ronda/:versión → el fragmento; X-Clip-Offset dice en qué segundo empieza a sonar
 export async function handleGauntletClip(request, env, ctx, db, runId, round, v) {
   const [payload, err] = await requireAuth(request, env);
   if (err) return err;
-  const find = row => row?.user_id === payload.sub && row.state?.slots?.[round]?.v === v ? row.state.slots[round] : null;
+  // Por versión y no por ronda: la canción puede haber cambiado de ronda (swap)
+  const byV  = st => [st?.slots?.[round], ...Object.values(st?.slots || {})].find(s => s?.v === v);
+  const find = row => row?.user_id === payload.sub ? byV(row.state) : null;
   const slot = find(_seen.get(runId)) || find(await db.getGauntletRun(runId));
   if (!slot) return json({ error: 'unknown_round' }, 404, request);
 
@@ -243,8 +260,9 @@ export async function handleGauntletClip(request, env, ctx, db, runId, round, v)
     // Queda marcada: al volver a pedir la ronda saldrá otra canción
     const mark = new Request(request.url, { method: 'POST', headers: request.headers, body: JSON.stringify({ run: runId }) });
     await withRun(mark, env, db, st => {
-      if (st.slots?.[round]?.v !== v) return { save: false, body: {} };
-      st.slots[round].failed = true;
+      const slot = byV(st);
+      if (!slot) return { save: false, body: {} };
+      slot.failed = true;
       return { body: {} };
     });
     return json({ error: 'clip_failed' }, 502, request);

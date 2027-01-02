@@ -69,47 +69,73 @@ function fillQueue(r) {
 
 // bad: versión de la canción que no se ha podido reproducir, para que el worker la cambie
 function loadRound(r, round, bad) {
+  const job = { round, v: null };   // al terminar pasa a la cola. Su ronda puede cambiar mientras descarga (pullForward)
   r.loading++;
-  prepareRound(r, round, bad).finally(() => { r.loading--; onQueueChange(r); if (!r.over) fillQueue(r); });
+  r.jobs.add(job);
+  prepareRound(r, job, bad).finally(() => { r.loading--; r.jobs.delete(job); onQueueChange(r); if (!r.over) fillQueue(r); });
 }
 
-async function prepareRound(r, round, bad) {
+async function prepareRound(r, job, bad) {
   while (!r.over) {
-    const slot = await post('round', { run: r.id, round, bad });
+    job.v = null;
+    await r.swapping;
+    const slot = await post('round', { run: r.id, round: job.round, bad });
     if (r.over) return;
     if (!slot?.covers) { r.broken = true; return; }
+    job.v = slot.v;
+    pullForward(r);
     try {
       const covers = slot.covers.map(([id]) => gamesById.get(id));
       if (covers.includes(undefined)) { bad = slot.v; throw new Error('juego desconocido'); }
-      const clip = await fetchSong(r, round, slot.v);
+      const clip = await fetchSong(r, job.round, slot.v);
       if (r.over) { URL.revokeObjectURL(clip.url); return; }
       r.fails = 0;
       // Portada que se ve: la del DLC si la pista que le ha tocado a ese juego es de uno
       const images = slot.covers.map(([, ti], i) => covers[i].tracks[ti]?.dlc_cover || localizeGame(covers[i]).cover || '');
-      r.queue.push({ ...clip, round, v: slot.v, covers, images, game: null, trackIndex: 0 });   // game: se sabe al contestar
-      r.queue.sort((a, b) => a.round - b.round);
+      r.queue.push(Object.assign(job, clip, { covers, images, game: null, trackIndex: 0 }));   // game: se sabe al contestar
+      sortQueue(r);
       images.forEach(src => { new Image().src = src; });
       return;
     } catch (e) {
       if (r.over) return;
       // Si ha fallado la fuente, el worker ya lo sabe y dará otra canción al volver a pedir la ronda
       r.fails++;
-      console.warn('Modo desafío: ronda', round, e.message);
+      console.warn('Modo desafío: ronda', job.round, e.message);
       if (r.fails >= GT.maxFails) { r.broken = true; return; }
       if (!/HTTP 502|desconocido/.test(e.message)) await wait(1000);
     }
   }
 }
 
+const sortQueue = r => r.queue.sort((a, b) => a.round - b.round);
+const nextReady = r => !r.swapping && r.queue[0]?.round === r.round + 1;
+
+// Si la siguiente canción sigue descargándose y hay otra posterior lista, se cambian de ronda: así una descarga lenta
+// no hace esperar a las demás. Solo entre rondas; el worker hace el mismo cambio en la run
+function pullForward(r) {
+  if (r !== run || r.over || r.swapping || !(r.result || r.waiting)) return;
+  const slow = [...r.jobs].find(j => j.round === r.round + 1), ready = r.queue[0];
+  if (!slow?.v || slow.covers || slow.stay || !ready) return;
+  r.swapping = send(r, 'swap', { round: slow.round, v: slow.v, from: ready.round, fromV: ready.v }).then(res => {
+    r.swapping = null;
+    if (r !== run || r.over) return;
+    if (!res) return leaveRun(r, t('gauntlet_offline'));   // no se sabe si el worker la ha cambiado
+    if (res.ok) { [slow.round, ready.round] = [ready.round, slow.round]; sortQueue(r); }
+    else slow.stay = true;
+    onQueueChange(r);
+  });
+}
+
 function onQueueChange(r) {
   if (r !== run || r.over) return;
-  const ready = r.queue[0]?.round === r.round + 1;
+  const ready = nextReady(r);
   if (r.broken && !ready && (view === 'preparing' || r.waiting)) return leaveRun(r, t(r.rounds ? 'gauntlet_cut' : 'gauntlet_error'));
   if (view === 'preparing') {
     if (ready && (r.broken || r.queue.length >= GT.startWith || Date.now() - r.startedAt > GT.startMaxWait)) return nextRound();
     const bar = document.getElementById('gt-prep');
     if (bar) bar.style.width = `${r.queue.length / GT.startWith * 100}%`;
   } else if (r.waiting && ready) nextRound();
+  else pullForward(r);
 }
 
 // ─── Run ──────────────────────────────────────────────────────────────────────
@@ -229,7 +255,7 @@ function openRun(s, fill = true) {
   if (run) { closeRun(run); if (run.cur) URL.revokeObjectURL(run.cur.url); }
   run = {
     ...s.score, id: s.id, swapped: s.swapped, chain: Promise.resolve(),
-    queue: [], loading: 0, prepared: s.round, fails: 0, abort: new AbortController(),
+    queue: [], jobs: new Set(), swapping: null, loading: 0, prepared: s.round, fails: 0, abort: new AbortController(),
     startedAt: Date.now(), broken: false, waiting: false, over: false,
     round: s.round, rounds: 0, chestAt: 0, fx: {},   // round: la que se ve. rounds: 0 hasta que suena la primera canción
     cur: null, result: null, playing: false, heardAt: 0, tickAt: 0, pick: null, paused: false, nextTimer: null,
@@ -271,11 +297,11 @@ function nextRound(replace = false) {
     if (++r.fails >= GT.maxFails) r.broken = true;
     else loadRound(r, old.round, old.v);
   }
-  if (r.queue[0]?.round !== r.round + 1) {
+  if (!nextReady(r)) {
     r.waiting = true;
     view = 'play';
     render();
-    if (r.broken) onQueueChange(r);
+    onQueueChange(r);
     return;
   }
   r.waiting = false;
@@ -366,6 +392,7 @@ async function guess(cover, at) {
   if (at) showHitPopup(hit, at);
   render();
   scheduleNext();
+  if (r.lives > 0) pullForward(r);
 }
 
 // answer: [juego, pista]
